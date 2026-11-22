@@ -75,14 +75,25 @@ The URL tree mirrors the file tree, so the client's modules also load in Node.
 
 `engine/` is a git subtree of fieldkit, with its full history. A clone of this repository has all it needs to run.
 To exchange engine changes you also need the fieldkit repository, here expected next to this one. Run these from the
-root of this repository, with everything committed:
+root of this repository, with everything committed. Once in each clone, first make pulls merge:
+
+```sh
+git config pull.rebase false
+```
+
+Then:
 
 ```sh
 git subtree pull --prefix=engine ../gridline-engine main    # bring engine changes into the game
 git subtree push --prefix=engine ../gridline-engine main    # send changes made in engine/ back
 ```
 
-- Don't add `--squash` to a pull: this subtree was added with full history.
+- Never rebase over an engine update (`git pull --rebase`, `--rebase=merges`, `git rebase`): it replays engine files
+  into the root of the game. The setting above covers a plain `git pull` only. If a rebase has started, run
+  `git rebase --abort`.
+- Never squash an engine update, neither with `--squash` nor when merging its branch or pull request (on GitHub:
+  "Create a merge commit"). It loses the link to fieldkit, so pushes back are rejected and later pulls can conflict.
+- Pull before you push: a push is rejected while fieldkit is ahead.
 - A push to a checked-out `main` needs `receive.denyCurrentBranch=updateInstead` in the fieldkit checkout and no
   uncommitted changes there. It updates that checkout's files at once. Without that setting, push to another branch
   name and merge it there.
