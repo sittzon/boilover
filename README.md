@@ -158,6 +158,14 @@ pass WebSocket upgrades on `/ws`.
 | `TRUST_PROXY` | off | `1` behind a proxy that overwrites X-Forwarded-For |
 | `ALLOWED_ORIGINS` | any | Comma separated |
 | `LOBBY_SECONDS` | 15 | |
+| `STATS_TOKEN` | off | Opens `/api/stats` to tools on the same machine that send it |
 | `DEV` | off | `1` reads files from disk on each request |
+
+`/api/stats` answers 404 unless `STATS_TOKEN` is set, and then only to a request from the server's own machine (in
+Docker: from inside the container) that carries it:
+
+```sh
+curl -H "X-Boilover-Stats: $STATS_TOKEN" http://localhost:8080/api/stats
+```
 
 Rooms live in one process. To go beyond one machine, put matchmaking in front of several.

@@ -1,5 +1,6 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
+import http from 'node:http';
 import net from 'node:net';
 import { randomBytes } from 'node:crypto';
 import { createGameServer } from '../server/main.js';
@@ -41,6 +42,15 @@ async function rawSocket(game, path = '/ws') {
     `Sec-WebSocket-Version: 13\r\nSec-WebSocket-Key: ${randomBytes(16).toString('base64')}\r\n\r\n`);
   const reply = await new Promise((resolve) => socket.once('data', (d) => resolve(String(d))));
   return { socket, reply };
+}
+
+function statsStatus(game, headers = {}) {
+  return new Promise((resolve, reject) => {
+    http.get({ host: '127.0.0.1', port: game.port, path: '/api/stats', headers: { Host: 'localhost', ...headers } }, (res) => {
+      res.resume();
+      resolve(res.statusCode);
+    }).on('error', reject);
+  });
 }
 
 test('the public queue gathers players into one show', () => withServer({ roomOptions: { lobbyTicks: 30 } }, async (game) => {
@@ -90,9 +100,40 @@ test('an oversized input vector is cut back to full speed', () => {
 
 test('an unparsable upgrade target is refused and the server stays up', () => withServer({}, async (game) => {
   const { socket, reply } = await rawSocket(game, '//');
-  assert.match(reply, /404/);
+  assert.match(reply, / 400 /);
   socket.destroy();
   assert.equal((await fetch(`http://localhost:${game.port}/healthz`)).status, 200);
+}));
+
+test('upgrades reset before their refusal leave the server up', () => withServer({}, async (game) => {
+  for (const path of ['//', '/nope']) {
+    for (let i = 0; i < 20; i++) {
+      await new Promise((resolve) => {
+        const socket = net.connect(game.port, '127.0.0.1', () => socket.write(
+          `GET ${path} HTTP/1.1\r\nHost: x\r\nUpgrade: websocket\r\nConnection: Upgrade\r\n\r\n`,
+          () => socket.resetAndDestroy(),
+        ));
+        socket.on('error', () => {});
+        socket.on('close', resolve);
+      });
+    }
+  }
+  assert.equal((await fetch(`http://localhost:${game.port}/healthz`)).status, 200);
+}));
+
+test('stats are closed without a configured token, also to localhost', () => withServer({}, async (game) => {
+  assert.equal(await statsStatus(game), 404);
+  assert.equal(await statsStatus(game, { 'X-Boilover-Stats': '' }), 404);
+}));
+
+test('stats open only to a local tool with the token', () => withServer({ statsToken: 'test-stats-token' }, async (game) => {
+  const key = { 'X-Boilover-Stats': 'test-stats-token' };
+  assert.equal(await statsStatus(game, key), 200);
+  assert.equal(await statsStatus(game), 404, 'loopback alone');
+  assert.equal(await statsStatus(game, { 'X-Boilover-Stats': 'nope-stats-token' }), 404, 'the wrong token');
+  assert.equal(await statsStatus(game, { ...key, Host: 'play.example.com' }), 404, 'a public host');
+  assert.equal(await statsStatus(game, { ...key, 'X-Forwarded-For': '192.0.2.7' }), 404, 'relayed');
+  assert.equal(await statsStatus(game, { ...key, Origin: 'http://localhost' }), 404, 'a page');
 }));
 
 test('a hello sent behind a protocol error does not get a room', () => withServer({}, async (game) => {

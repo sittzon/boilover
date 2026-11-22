@@ -1,6 +1,5 @@
-// Guards for edge cases in fieldkit's WebSocket layer, kept here so the vendored engine stays unmodified.
-//   sockets.js  new URL() throws on some upgrade targets ('//'); a refused upgrade has no error listener and, being
-//               only half closed, stays open for as long as the client likes
+// Guards for edge cases in fieldkit's WebSocket layer, kept here so the engine subtree stays unmodified.
+//   sockets.js  a refused upgrade is only half closed, so it stays open for as long as the client likes
 //   ws.js       frames are still parsed and delivered after close(), and what arrives then is still buffered;
 //               a fragmented message's bytes are capped but not its fragments; pings are answered however much
 //               is already waiting to be sent
@@ -10,14 +9,8 @@ const LINGER_MS = 1000;
 
 export function hardenUpgrades(server) {
   server.prependListener('upgrade', (req, socket) => {
-    socket.on('error', () => {});
     // 'finish' is our side having ended: a refusal, or a close
     socket.once('finish', () => setTimeout(() => socket.destroy(), LINGER_MS).unref());
-    try {
-      new URL(req.url, 'http://host');
-    } catch {
-      req.url = '/invalid';
-    }
   });
 }
 

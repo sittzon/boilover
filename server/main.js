@@ -1,7 +1,7 @@
 // The Boilover server: the PWA, the WebSocket endpoint and every room, on fieldkit's server parts.
 //
 //   npm start                                   http://localhost:8080
-//   PORT, DEV=1, MAX_ROOMS, MAX_PER_IP, ALLOWED_ORIGINS, TRUST_PROXY=1, LOBBY_SECONDS
+//   PORT, DEV=1, MAX_ROOMS, MAX_PER_IP, ALLOWED_ORIGINS, TRUST_PROXY=1, LOBBY_SECONDS, STATS_TOKEN
 import http from 'node:http';
 import { join, dirname } from 'node:path';
 import { fileURLToPath } from 'node:url';
@@ -9,13 +9,14 @@ import { createStaticHost } from '../engine/server/static.js';
 import { attachWebSockets } from '../engine/server/sockets.js';
 import { SnapshotSession, createNetStats } from '../engine/server/session.js';
 import { startLoop } from '../engine/server/loop.js';
-import { sendJson, fromLoopback, lanAddresses } from '../engine/server/http.js';
+import { sendJson, fromLocalTool, lanAddresses } from '../engine/server/http.js';
 import { S, TICK_RATE, seconds } from '../shared/config.js';
 import { Hub } from '../shared/game/hub.js';
 import { hardenUpgrades, hardenConnection, trackSockets } from './hardening.js';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 const ENGINE_PARTS = ['core', 'wire', 'client', 'input', 'audio', 'gfx', 'assets'];
+const STATS_HEADER = 'X-Boilover-Stats';
 const TYPES = { events: S.EVENTS, snapshot: S.SNAPSHOT, delta: S.DELTA };
 
 const HEADERS = {
@@ -29,7 +30,7 @@ const HEADERS = {
 
 export function createGameServer({
   port = 8080, dev = false, maxRooms = 24, maxPerIp = 80, allowedOrigins = [], trustProxy = false,
-  roomOptions = {}, log = console.log,
+  statsToken = '', roomOptions = {}, log = console.log,
 } = {}) {
   const stats = createNetStats();
   const hub = new Hub({
@@ -58,7 +59,7 @@ export function createGameServer({
     if (pathname === '/healthz') return sendJson(res, 200, { ok: true });
     if (pathname === '/api/status') return sendJson(res, 200, hub.stats());
     if (pathname === '/api/stats') {
-      if (!fromLoopback(req)) return sendJson(res, 404, {});
+      if (!fromLocalTool(req, { header: STATS_HEADER, token: statsToken })) return sendJson(res, 404, {});
       return sendJson(res, 200, { ...hub.stats(), net: stats, loop: loop.live(), heapMB: process.memoryUsage().heapUsed / 1048576 });
     }
     statics.serve(req, res, pathname);
@@ -101,6 +102,7 @@ if (process.argv[1] && fileURLToPath(import.meta.url) === process.argv[1]) {
     maxPerIp: Number(env.MAX_PER_IP) || 80,
     allowedOrigins: env.ALLOWED_ORIGINS ? env.ALLOWED_ORIGINS.split(',') : [],
     trustProxy: env.TRUST_PROXY === '1',
+    statsToken: env.STATS_TOKEN,
     roomOptions,
   });
   console.log(`[boilover] http://localhost:${game.port}`);
