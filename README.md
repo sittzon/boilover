@@ -1,0 +1,147 @@
+# Boilover
+
+64 steam-powered kettles, six rounds, one Golden Whistle.
+
+An original knockout obstacle party game for the browser, built on
+[fieldkit](engine/README.md). No dependencies, no build step, installable as a PWA.
+
+```sh
+npm start            # http://localhost:8080, and the LAN addresses it prints
+```
+
+Node 22 or newer. Nothing to install.
+
+## Playing
+
+| Mode | |
+| --- | --- |
+| Play | Online show. The lobby runs 15 seconds, then house kettles fill the seats up to 64. |
+| Solo show | The whole show on your device, also offline. Retry a round when you go out. |
+| Private party | A room with a five-character code and an invite link. The host starts it. |
+| Practice a round | Any of the six, with the field it has in a show. |
+
+| | Keyboard and mouse | Gamepad | Touch |
+| --- | --- | --- | --- |
+| Move | WASD | Left stick | Left thumb |
+| Look | Mouse | Right stick | Drag on the right |
+| Jump | Space | A / Cross | Jump |
+| Steam blast | Shift, E or click | X, B or a trigger | Blast |
+| Emote | 1-4 | D-pad | Menu |
+| Skip (solo) | Enter | Y / Triangle | Skip button |
+
+## Languages
+
+English and Swedish. Settings has the choice; Automatic follows the browser. It switches at once, also mid-round,
+and players with different languages share rooms: only keys and numbers cross the wire.
+
+To add a language: copy `client/i18n/en.js`, translate the values, register it in `client/i18n/index.js` and give it
+an `<option>` in `public/index.html`. `npm test` fails on a missing key, and
+`node tools/playtest/language.js shots <code>` finds leftover English and text that does not fit.
+
+## The show
+
+| # | Round | Kind | Through, of 64 |
+| --- | --- | --- | --- |
+| 1 | Morning Rush | Race: whisks, belts, vents, pistons, ladles | 42 |
+| 2 | Hot Plates | Score: hold the hobs that are lit | 30 |
+| 3 | Clockwork Crossing | Race: cogs, rafts, lifts, the great wheel | 20 |
+| 4 | Spillway | Race: four glazed chutes downhill | 14 |
+| 5 | Lazy Susan | Survival: turning plates that fall, dumpling cannons | 8 |
+| 6 | The Tempest | Final: lightning takes the islands | 1 |
+
+Smaller fields scale the targets. A show takes five to six minutes.
+
+## Layout
+
+```
+engine/    fieldkit, vendored unmodified (see ENGINE_VERSION)
+shared/    runs identically on the server, in the page and in the solo worker
+  levels/    the six rounds, as code
+  game/      rooms, rounds, rules, matchmaking
+  bots/      house kettles: they only press buttons, and dry-run jumps on the real physics
+server/    HTTP, WebSocket, hardening
+client/    the browser game
+  render/    the WebGL2 renderer and its shaders
+  game/      prediction, interpolation, cameras, effects
+  i18n/      every word the game shows, per language
+public/    HTML, CSS, icons, the model pack
+tools/     Blender asset build, browser playtests
+test/      tests, bot soak, 64-client load test
+```
+
+The URL tree mirrors the file tree, so the client's modules also load in Node.
+
+## How the netcode works
+
+- The server steps at 60 Hz and sends 20 snapshots a second, as deltas.
+- Every input is stamped with the tick it is for. The client runs a few ticks ahead and steers that lead by
+  how early the server says its inputs arrive.
+- Obstacles are pure functions of the tick, so none of them is sent. The client predicts against exactly the pose
+  the server will use.
+- Players riding a moving deck are drawn on the deck as shown, not where it was when the snapshot left.
+- The server decides everything that matters: positions, blasts, falls, who goes through.
+
+Change anything in `shared/` that affects movement or messages, and bump `VERSION` in `shared/config.js`: older
+clients are then told to update themselves.
+
+## Graphics
+
+| Preset | What it adds |
+| --- | --- |
+| Low | Reduced resolution, simple lighting, contact shadows, far detail levels |
+| Medium | Full lighting and reflections, shadow map, 2x MSAA |
+| High | HDR, 4x MSAA, bloom, sharper shadows |
+| Ultra | Light shafts, 4K shadow map, longer detail and draw distance |
+
+Automatic picks a preset for the device, then moves resolution and an eight-step ladder of effects to hold the
+frame rate. On touch devices that cannot hold 60 it settles on a steady 30.
+
+## Adding a round
+
+1. Copy a module in `shared/levels/`, lay it out with the builder, give the bots a route (`L.node`) or perches.
+2. Add it to `ROUNDS` and `THROUGH` in `shared/levels/index.js`.
+3. `node test/soak.js 10 <index>` shows whether bots finish it, how long it takes and where they fall.
+
+## Assets
+
+Every mesh, icon and palette entry comes from `tools/blender/`:
+
+```sh
+npm run assets                       # needs Blender 5 on the PATH
+```
+
+Music and sound effects are synthesised at run time.
+
+## Testing
+
+```sh
+npm test                                         # game and engine
+npm run soak -- 20                               # every round, 20 seeds, 64 bots
+npm run loadtest -- 64 60 40 10 1                # clients, seconds, one-way ms, jitter ms, rooms
+node tools/playtest/smoke.js                     # real input, parties, offline (needs Chrome)
+node tools/playtest/render-check.js             # every preset and effects level really draws
+node tools/playtest/tour.js shots high 1280x720  # screenshots of every screen and round
+node tools/playtest/full-show.js shots solo      # title to podium
+node tools/playtest/perf.js                      # frame rates on throttled profiles
+```
+
+## Deploying
+
+```sh
+docker build -t boilover . && docker run -p 8080:8080 boilover
+```
+
+Serve it over HTTPS: installing, offline play, wake lock and clipboard need it away from localhost. The proxy must
+pass WebSocket upgrades on `/ws`.
+
+| Variable | Default | |
+| --- | --- | --- |
+| `PORT` | 8080 | |
+| `MAX_ROOMS` | 24 | Rooms at once, 64 players each |
+| `MAX_PER_IP` | 80 | Sockets per address (a LAN party shares one) |
+| `TRUST_PROXY` | off | `1` behind a proxy that overwrites X-Forwarded-For |
+| `ALLOWED_ORIGINS` | any | Comma separated |
+| `LOBBY_SECONDS` | 15 | |
+| `DEV` | off | `1` reads files from disk on each request |
+
+Rooms live in one process. To go beyond one machine, put matchmaking in front of several.

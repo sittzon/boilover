@@ -1,0 +1,340 @@
+// A room: a lobby, then a show of rounds, then a podium. No DOM and no Node: the server runs many, and the browser
+// runs one in a worker for solo and practice, over the same protocol.
+import {
+  MAX_PLAYERS, SNAPSHOT_EVERY, TICK_RATE, ROOM, PHASE, STATUS, E,
+  LOBBY_TICKS, RESULT_TICKS, PODIUM_TICKS, seconds,
+} from '../config.js';
+import { IDLE } from '../physics.js';
+import { BotBrain, ThinkBudget } from '../bots/brain.js';
+import { botIdentity } from '../looks.js';
+import { ROUNDS, THROUGH } from '../levels/index.js';
+import { mulberry32 } from '../../engine/core/math.js';
+import { Writer } from '../../engine/wire/codec.js';
+import { NONE, writeKick, writeWelcome, writeRoster, writeRound, writeSelf, writeShared } from '../protocol.js';
+import { Round } from './round.js';
+import { randomSeed, randomToken } from './random.js';
+
+const INPUT_SLOTS = 128;
+const INPUT_HOLD = seconds(0.5);      // a missing input repeats the last one this long
+const RESUME_WINDOW = seconds(45);
+const PARTY_RESUME_WINDOW = seconds(180);   // long enough to go and send someone the code
+const PARTY_IDLE = seconds(20 * 60);        // a lobby nobody joins or starts
+const EMOTE_GAP = seconds(0.8);
+const OVER_LINGER = seconds(300);     // a finished room's hold on a server slot
+
+class Queue {
+  constructor() { this.w = new Writer(256); this.n = 0; }
+  push() { this.n++; return this.w; }
+  bytes() { return this.w.bytes(); }
+  reset() { this.w.reset(); this.n = 0; }
+}
+
+class Player {
+  constructor(id, { name, look, bot, seed }) {
+    Object.assign(this, { id, name, look, bot });
+    this.brain = new BotBrain(id, seed);
+    this.token = bot ? '' : randomToken();
+    this.conn = null;
+    this.session = null;
+    this.events = new Queue();
+    this.lostAt = 0;
+    this.emotedAt = -EMOTE_GAP;
+    this.inputs = Array.from({ length: INPUT_SLOTS }, () => ({ tick: -1, mx: 0, mz: 0, buttons: 0 }));
+    this.held = IDLE;
+    this.heldAt = -1;
+    this.newest = 0;
+  }
+
+  // the input for a tick: the one sent for it, or briefly the last one again
+  inputFor(tick) {
+    const input = this.inputs[tick & (INPUT_SLOTS - 1)];
+    if (input.tick === tick) { this.held = input; this.heldAt = tick; return input; }
+    return tick - this.heldAt < INPUT_HOLD ? this.held : IDLE;
+  }
+}
+
+export class Room {
+  // createSession(conn): what delivers events and snapshots to one connection
+  constructor({ kind, code = '', round = 0, createSession, budget = 520, lobbyTicks = LOBBY_TICKS, fill = MAX_PLAYERS }) {
+    Object.assign(this, { kind, code, createSession, lobbyTicks, fill });
+    // a practice round has the field it would have in a show
+    if (kind === ROOM.PRACTICE && round > 0 && round < THROUGH.length) this.fill = THROUGH[round - 1];
+    this.sequence = kind === ROOM.PRACTICE ? [Math.min(ROUNDS.length - 1, round)] : ROUNDS.map((_, i) => i);
+    this.seed = randomSeed();
+    this.rng = mulberry32(this.seed);
+    this.budget = new ThinkBudget(budget);
+    this.players = new Map();
+    this.tick = 0;
+    this.events = new Queue();
+    this.sharedWriter = new Writer(1024);
+    this.rosterDirty = true;
+    this.toLobby();
+  }
+
+  get isLocal() { return this.kind === ROOM.SOLO || this.kind === ROOM.PRACTICE; }
+  get humans() { return [...this.players.values()].filter((p) => !p.bot); }
+  get connected() { return this.humans.filter((p) => p.conn); }
+  get joinable() { return this.phase === PHASE.LOBBY && this.connected.length < MAX_PLAYERS; }
+  get hostId() { return this.connected[0]?.id ?? NONE; }
+
+  toLobby() {
+    this.phase = PHASE.LOBBY;
+    this.timer = this.kind === ROOM.PUBLIC ? this.lobbyTicks : 0;
+    this.round = null;
+    this.roundMsg = null;
+    this.roundAt = 0;
+    this.winner = NONE;
+    this.skip = false;
+    this.lobbySince = this.tick;
+  }
+
+  // -- people -------------------------------------------------------------------------------------------------------
+
+  join(conn, name, look) {
+    if (this.players.size >= MAX_PLAYERS) {
+      // a full lobby: whoever has been disconnected longest gives up the seat
+      const away = this.humans.filter((q) => !q.conn).sort((a, b) => a.lostAt - b.lostAt)[0];
+      if (away) this.leave(away);
+    }
+    this.lobbySince = this.tick;
+    let id = 0;
+    while (this.players.has(id)) id++;
+    const p = new Player(id, { name, look, bot: false, seed: this.seed });
+    this.players.set(id, p);
+    this.attach(p, conn);
+    if (this.isLocal) this.startShow();
+    else if (this.kind === ROOM.PUBLIC && this.connected.length >= MAX_PLAYERS) this.timer = Math.min(this.timer, seconds(2));
+    return p;
+  }
+
+  attach(p, conn) {
+    if (p.conn && p.conn !== conn) {
+      p.conn.send(writeKick('elsewhere'));   // told, so it does not reconnect and take the kettle back
+      p.conn.close?.(4003, 'resumed elsewhere');
+    }
+    p.conn = conn;
+    p.session = this.createSession(conn);
+    p.events.reset();
+    p.newest = this.tick;
+    this.rosterDirty = true;
+    conn.send(writeWelcome({ id: p.id, tick: this.tick, token: p.token, kind: this.kind, code: this.code }));
+    conn.send(writeRoster(this.hostId, [...this.players.values()]));
+    if (this.roundMsg) conn.send(this.roundMsg);
+  }
+
+  detach(p) {
+    p.conn = p.session = null;
+    p.lostAt = this.tick;
+    this.rosterDirty = true;
+  }
+
+  // for good: gone from a lobby, a bot for the rest of a show
+  leave(p) {
+    this.detach(p);
+    p.token = '';
+    if (this.phase === PHASE.LOBBY) this.players.delete(p.id);
+    else p.bot = true;
+  }
+
+  resumable(token) {
+    if (!token) return null;
+    for (const p of this.players.values()) if (!p.bot && p.token === token) return p;
+    return null;
+  }
+
+  storeInput(p, tick, mx, mz, buttons) {
+    if (tick <= this.tick || tick > this.tick + INPUT_SLOTS - 8) return;
+    const i = p.inputs[tick & (INPUT_SLOTS - 1)];
+    i.tick = tick; i.mx = mx; i.mz = mz; i.buttons = buttons;
+  }
+
+  // -- what people ask for -------------------------------------------------------------------------------------------
+
+  requestStart(p) {
+    if (this.kind === ROOM.PRIVATE && this.phase === PHASE.LOBBY && p.id === this.hostId) this.startShow();
+  }
+
+  requestAgain(p) {
+    if (this.phase !== PHASE.OVER && this.phase !== PHASE.PODIUM && !this.isLocal) return;
+    if (this.kind === ROOM.PUBLIC || (this.kind === ROOM.PRIVATE && p.id !== this.hostId)) return;
+    for (const q of [...this.players.values()]) if (q.bot || !q.conn) this.players.delete(q.id);
+    this.rosterDirty = true;
+    this.toLobby();
+    if (this.isLocal) this.startShow();
+  }
+
+  // local shows only: the same round again, with the same field
+  requestRetry() {
+    if (this.isLocal && this.round && (this.phase === PHASE.ROUND || this.phase === PHASE.RESULT || this.phase === PHASE.OVER)) {
+      this.beginRound(this.roundAt, this.round.entries.map((e) => e.player));
+    }
+  }
+
+  // local shows only: stop watching, get on with it
+  requestSkip(p) {
+    if (!this.isLocal) return;
+    if (this.phase === PHASE.RESULT) { this.timer = 0; this.choiceMade = true; }
+    else if (this.phase === PHASE.ROUND) {
+      if (this.round.tick < -seconds(3)) this.cutIntro();
+      else if (this.round.byId.get(p.id)?.status !== STATUS.PLAYING) this.skip = true;
+    }
+  }
+
+  cutIntro() {
+    this.round.tick = -seconds(3);
+    this.announceRound();
+  }
+
+  requestEmote(p, n) {
+    if (this.tick - p.emotedAt < EMOTE_GAP) return;
+    p.emotedAt = this.tick;
+    this.emit(E.EMOTE, p.id, n & 3);
+  }
+
+  // -- the show ------------------------------------------------------------------------------------------------------
+
+  startShow() {
+    for (let id = 0; this.players.size < this.fill && id < MAX_PLAYERS; id++) {
+      if (this.players.has(id)) continue;
+      this.players.set(id, new Player(id, { ...botIdentity(id, this.rng), bot: true, seed: this.seed }));
+    }
+    this.rosterDirty = true;
+    this.winner = NONE;
+    this.beginRound(0, [...this.players.values()]);
+  }
+
+  beginRound(at, field) {
+    const index = this.sequence[at];
+    this.roundAt = at;
+    this.round = new Round({
+      index, seed: randomSeed(), players: field, budget: this.budget, emit: (type, a, b) => this.emit(type, a, b),
+    });
+    this.phase = PHASE.ROUND;
+    this.skip = false;
+    this.winner = NONE;
+    this.announceRound();
+  }
+
+  announceRound() {
+    const { round } = this;
+    // the next update processes round.tick
+    this.start = this.tick + 1 - round.tick;
+    this.roundMsg = writeRound({
+      index: round.index, seed: round.seed, start: this.start, target: round.target, ids: round.entries.map((e) => e.id),
+    });
+    this.broadcast(this.roundMsg);
+  }
+
+  control(entry) {
+    const p = entry.player;
+    return !p.bot && p.conn && !this.skip ? p.inputFor(this.tick) : null;
+  }
+
+  endRound() {
+    this.choiceMade = false;
+    this.phase = PHASE.RESULT;
+    this.timer = RESULT_TICKS;
+    this.skip = false;
+  }
+
+  // a person playing alone who just went out picks: retry, watch on, or leave
+  waitsForChoice() {
+    return this.kind === ROOM.SOLO
+      && this.humans.some((p) => p.conn && this.round.byId.get(p.id)?.status === STATUS.OUT);
+  }
+
+  afterResult() {
+    this.choiceMade = false;
+    const through = this.round.qualified.map((e) => e.player);
+    if (this.kind === ROOM.PRACTICE) {
+      this.phase = PHASE.OVER;
+    } else if (this.roundAt + 1 < this.sequence.length && through.length) {
+      this.beginRound(this.roundAt + 1, through);
+    } else {
+      this.winner = through[0]?.id ?? NONE;
+      this.phase = PHASE.PODIUM;
+      this.timer = PODIUM_TICKS;
+      this.emit(E.WINNER, this.winner, 0);
+    }
+  }
+
+  update() {
+    this.tick++;
+    if (this.timer > 0) this.timer--;
+    switch (this.phase) {
+      case PHASE.LOBBY: {
+        if (this.kind !== ROOM.PUBLIC) break;
+        if (!this.connected.length) this.timer = this.lobbyTicks;
+        else if (this.timer === 0) this.startShow();
+        break;
+      }
+      case PHASE.ROUND: {
+        const control = (entry) => this.control(entry);
+        if (this.skip) {
+          const t0 = performance.now();
+          while (!this.round.over && performance.now() - t0 < 10) this.round.update(control);
+        } else {
+          this.round.update(control);
+        }
+        if (this.round.over) this.endRound();
+        break;
+      }
+      case PHASE.RESULT: {
+        if (this.timer === 0 && (this.choiceMade || !this.waitsForChoice())) this.afterResult();
+        break;
+      }
+      case PHASE.PODIUM:
+        if (this.timer === 0) {
+          this.phase = PHASE.OVER;
+          this.overSince = this.tick;
+        }
+        break;
+      default:
+    }
+    for (const p of this.players.values()) {
+      if (!p.bot && !p.conn && this.tick - p.lostAt > this.resumeWindow) this.leave(p);
+    }
+    if (this.rosterDirty) {
+      this.rosterDirty = false;
+      this.broadcast(writeRoster(this.hostId, [...this.players.values()]));
+    }
+    if (this.tick % SNAPSHOT_EVERY === 0) this.flush();
+  }
+
+  // nobody has been here for long enough that nobody is coming back
+  get abandoned() {
+    for (const p of this.players.values()) if (!p.bot) return false;
+    return true;
+  }
+
+  get expired() {
+    if (this.isLocal) return false;
+    if (this.phase === PHASE.OVER) return this.tick - this.overSince > OVER_LINGER;
+    return this.kind === ROOM.PRIVATE && this.phase === PHASE.LOBBY && this.tick - this.lobbySince > PARTY_IDLE;
+  }
+
+  get resumeWindow() {
+    return this.kind === ROOM.PRIVATE && this.phase === PHASE.LOBBY ? PARTY_RESUME_WINDOW : RESUME_WINDOW;
+  }
+
+  timeLeft() {
+    if (this.phase !== PHASE.ROUND) return this.timer;
+    return this.round.level.limit * TICK_RATE - Math.max(0, this.round.tick);
+  }
+
+  flush() {
+    const shared = writeShared(this.sharedWriter, { phase: this.phase, timer: this.timeLeft(), round: this.round, winner: this.winner });
+    for (const p of this.players.values()) {
+      if (!p.session) continue;
+      const entry = this.round?.byId.get(p.id);
+      p.session.flush(this.tick, this.events, p.events, (w) => writeSelf(w, entry, p.newest - this.tick), shared);
+    }
+    this.events.reset();
+  }
+
+  emit(type, a, b) { this.events.push().u8(type).u8(a).u8(b); }
+
+  broadcast(bytes) {
+    for (const p of this.players.values()) p.conn?.send(bytes);
+  }
+}

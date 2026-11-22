@@ -1,0 +1,16 @@
+{
+  "name": "boilover",
+  "version": "1.0.0",
+  "private": true,
+  "description": "An original 64-player knockout obstacle party game, built on fieldkit",
+  "type": "module",
+  "engines": { "node": ">=22" },
+  "scripts": {
+    "start": "node server/main.js",
+    "dev": "DEV=1 node --watch server/main.js",
+    "test": "node --test test/*.test.js && node --test engine/test/*.test.js",
+    "soak": "node test/soak.js",
+    "loadtest": "node test/loadtest.js",
+    "assets": "blender -b --factory-startup -P tools/blender/build.py"
+  }
+}

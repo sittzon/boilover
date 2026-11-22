@@ -1,0 +1,361 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1, maximum-scale=1, viewport-fit=cover">
+  <meta name="theme-color" content="#0f4a53">
+  <meta name="description" data-t-content="meta.description" content="Boilover: 64 steam-powered kettles, six rounds, one Golden Whistle.">
+  <meta name="apple-mobile-web-app-capable" content="yes">
+  <meta name="mobile-web-app-capable" content="yes">
+  <meta name="apple-mobile-web-app-status-bar-style" content="black-translucent">
+  <title>Boilover</title>
+  <link rel="manifest" href="/manifest.webmanifest">
+  <link rel="icon" href="/icons/icon-192.png" type="image/png">
+  <link rel="apple-touch-icon" href="/icons/apple-180.png">
+  <link rel="stylesheet" href="/css/base.css">
+  <link rel="stylesheet" href="/css/screens.css">
+  <link rel="stylesheet" href="/css/hud.css">
+  <script type="module" src="/client/main.js"></script>
+</head>
+<body>
+  <canvas id="view" data-t-aria-label="canvas.label" aria-label="Boilover game view"></canvas>
+
+  <div id="touch" hidden>
+    <div class="stick"><div class="knob"></div></div>
+    <button class="touch-blast" data-t-aria-label="touch.blast-label" aria-label="Steam blast"><span data-t="touch.blast">Blast</span></button>
+    <button class="touch-jump" data-t-aria-label="touch.jump" aria-label="Jump"><span data-t="touch.jump">Jump</span></button>
+  </div>
+
+  <div id="hud" hidden>
+    <div class="objective">
+      <strong data-hud="name"></strong>
+      <span data-hud="goal"></span>
+    </div>
+    <div class="clock"><span data-hud="time"></span></div>
+    <div class="through">
+      <strong data-hud="count"></strong>
+      <span data-hud="count-label"></span>
+    </div>
+    <div class="heat" data-hud="heat" hidden>
+      <div class="heat-track"><i data-hud="heat-fill"></i></div>
+      <span data-hud="heat-text"></span>
+    </div>
+    <svg class="pressure" data-hud="pressure" viewBox="0 0 120 120" aria-hidden="true">
+      <circle class="rim" cx="60" cy="60" r="55"/>
+      <circle class="dial" cx="60" cy="60" r="46"/>
+      <path class="track" d="M28 92 A45 45 0 1 1 92 92" pathLength="100"/>
+      <path class="fill" data-hud="pressure-fill" d="M28 92 A45 45 0 1 1 92 92" pathLength="100"/>
+      <path class="needle" data-hud="pressure-needle" d="M56 60 L60 24 L64 60 Z"/>
+      <circle class="hub" cx="60" cy="60" r="7"/>
+    </svg>
+    <ol class="feed" data-hud="feed" aria-live="polite"></ol>
+    <div class="round-card" data-hud="card" hidden>
+      <p class="round-no" data-hud="card-no"></p>
+      <h2 data-hud="card-name"></h2>
+      <p class="round-goal" data-hud="card-goal"></p>
+      <p class="round-tip" data-hud="card-tip"></p>
+      <button class="quiet" data-action="skip" data-hud="card-skip"><span data-t="hud.skip-intro">Skip fly-over</span> <kbd>Enter</kbd></button>
+    </div>
+    <div class="countdown" data-hud="countdown" hidden></div>
+    <div class="banner" data-hud="banner" hidden></div>
+    <p class="lock-hint" data-hud="lock-hint" data-t="hud.lock" hidden>Click to steer with the mouse</p>
+    <div class="watch" data-hud="watch" hidden>
+      <button data-action="watch-prev" data-t-aria-label="hud.watch-prev" aria-label="Watch previous kettle">&#9664;</button>
+      <span data-hud="watch-name"></span>
+      <button data-action="watch-next" data-t-aria-label="hud.watch-next" aria-label="Watch next kettle">&#9654;</button>
+      <button data-action="retry" data-hud="watch-retry" data-t="common.retry-round">Retry round</button>
+      <button data-action="skip" data-hud="watch-skip"><span data-t="hud.skip-result">Skip to result</span> <kbd>Enter</kbd></button>
+    </div>
+    <button class="menu-button" data-action="pause" data-t-aria-label="hud.menu" aria-label="Open menu"><i></i><i></i><i></i></button>
+    <div class="perf" data-hud="perf" hidden></div>
+  </div>
+
+  <section class="screen" id="loading">
+    <div class="loader" role="status">
+      <svg viewBox="0 0 120 120" aria-hidden="true">
+        <circle class="rim" cx="60" cy="60" r="55"/>
+        <circle class="dial" cx="60" cy="60" r="46"/>
+        <path class="needle" d="M56 60 L60 24 L64 60 Z"/>
+        <circle class="hub" cx="60" cy="60" r="7"/>
+      </svg>
+      <p id="loading-text" data-t="loading.text">Getting up steam</p>
+    </div>
+  </section>
+
+  <section class="screen" id="title" hidden>
+    <div class="title-column">
+      <h1 class="logo">
+        <svg viewBox="-6 -12 516 100" role="img" aria-label="Boilover">
+          <g class="letters">
+            <path d="M8 8V68H28C52 68 52 38 28 38H8M28 38C48 38 48 8 26 8H8"/>
+            <path d="M160 8V68"/>
+            <path d="M190 8V68H222"/>
+            <path d="M314 8L338 68L362 8"/>
+            <path d="M420 8H386V68H420M386 38H414"/>
+            <path d="M448 68V8H470C496 8 496 42 470 42H448M470 42L492 68"/>
+          </g>
+          <g class="dials">
+            <g transform="translate(106 38)"><circle r="34"/><path class="tick" d="M-18 10L-13 7M-20 -6L-14 -4M-10 -18L-7 -13M10 -18L7 -13"/><path class="hot" d="M20 -6L14 -4M18 10L13 7"/><path class="hand" d="M-4 2L18 -13L3 5Z"/></g>
+            <g transform="translate(268 38)"><circle r="34"/><path class="tick" d="M-18 10L-13 7M-20 -6L-14 -4M-10 -18L-7 -13M10 -18L7 -13"/><path class="hot" d="M20 -6L14 -4M18 10L13 7"/><path class="hand" d="M-4 2L18 -13L3 5Z"/></g>
+          </g>
+        </svg>
+      </h1>
+      <p class="pitch" data-t="title.pitch">64 kettles, six rounds, one Golden Whistle.</p>
+      <label class="name-field">
+        <span data-t="title.name">Your name</span>
+        <input id="player-name" maxlength="16" autocomplete="off" spellcheck="false" data-t-placeholder="name.default" placeholder="Kettle">
+      </label>
+      <div class="play-row">
+        <button class="play-dial" data-action="play" data-default><span data-t="title.play">Play</span></button>
+        <div class="play-about">
+          <strong id="play-status" data-t="title.online">Online show</strong>
+          <span id="play-detail" data-t="title.seats">Open seats are filled with house kettles.</span>
+        </div>
+      </div>
+      <nav class="menu" data-t-aria-label="title.menu" aria-label="Main menu">
+        <button data-action="solo" data-t="title.solo">Solo show</button>
+        <button data-action="party" data-t="party.title">Private party</button>
+        <button data-action="practice" data-t="practice.title">Practice a round</button>
+        <button data-action="locker" data-t="locker.title">Locker</button>
+        <button data-action="settings" data-t="settings.title">Settings</button>
+        <button data-action="help" data-t="help.title">How to play</button>
+      </nav>
+    </div>
+  </section>
+
+  <section class="screen side" id="locker" hidden>
+    <div class="panel">
+      <h2 data-t="locker.title">Locker</h2>
+      <h3 data-t="locker.body">Enamel</h3>
+      <div class="swatches" data-pick="body"></div>
+      <h3 data-t="locker.trim">Trim</h3>
+      <div class="swatches" data-pick="trim"></div>
+      <h3 data-t="locker.hat">Hat</h3>
+      <div class="hats" data-pick="hat"></div>
+      <div class="actions">
+        <button class="primary" data-action="back" data-default data-t="common.done">Done</button>
+        <button data-action="shuffle" data-t="locker.shuffle">Surprise me</button>
+      </div>
+    </div>
+  </section>
+
+  <section class="screen" id="practice" hidden>
+    <div class="panel wide">
+      <h2 data-t="practice.title">Practice a round</h2>
+      <ol class="rounds" id="round-list"></ol>
+      <div class="actions"><button data-action="back" data-t="common.back">Back</button></div>
+    </div>
+  </section>
+
+  <section class="screen side" id="party" hidden>
+    <div class="panel">
+      <h2 data-t="party.title">Private party</h2>
+      <p data-t="party.intro">Host a room for up to 64 friends, or join theirs with a code.</p>
+      <button class="primary" data-action="host" data-default data-t="party.host">Host a party</button>
+      <form id="join-form">
+        <label>
+          <span data-t="party.code">Party code</span>
+          <input id="party-code" maxlength="5" autocomplete="off" autocapitalize="characters" spellcheck="false">
+        </label>
+        <button data-t="party.join">Join party</button>
+      </form>
+      <div class="actions"><button data-action="back" data-t="common.back">Back</button></div>
+    </div>
+  </section>
+
+  <section class="screen" id="settings" hidden>
+    <div class="panel wide">
+      <h2 data-t="settings.title">Settings</h2>
+      <div class="options">
+        <label><span data-t="settings.language">Language / Språk</span>
+          <select data-setting="language">
+            <option value="auto" data-t="option.auto">Automatic</option>
+            <option value="en" lang="en">English</option>
+            <option value="sv" lang="sv">Svenska</option>
+          </select>
+        </label>
+        <label><span data-t="settings.quality">Graphics</span>
+          <select data-setting="quality">
+            <option value="auto" data-t="option.auto">Automatic</option>
+            <option value="low" data-t="preset.low">Low</option>
+            <option value="medium" data-t="preset.medium">Medium</option>
+            <option value="high" data-t="preset.high">High</option>
+            <option value="ultra" data-t="preset.ultra">Ultra</option>
+          </select>
+        </label>
+        <label><span data-t="settings.fps">Frame rate</span>
+          <select data-setting="fps">
+            <option value="auto" data-t="option.auto">Automatic</option>
+            <option value="30">30</option>
+            <option value="60">60</option>
+            <option value="120">120</option>
+            <option value="0" data-t="option.no-limit">No limit</option>
+          </select>
+        </label>
+        <label><span data-t="settings.camera">Camera follows you</span>
+          <select data-setting="cameraAssist">
+            <option value="auto" data-t="option.auto">Automatic</option>
+            <option value="on" data-t="option.always">Always</option>
+            <option value="off" data-t="option.never">Never</option>
+          </select>
+        </label>
+        <label><span data-t="settings.sensitivity">Look sensitivity</span><input type="range" min="0.3" max="2.5" step="0.1" data-setting="sensitivity"></label>
+        <label><span data-t="settings.music">Music volume</span><input type="range" min="0" max="1" step="0.05" data-setting="music"></label>
+        <label><span data-t="settings.effects">Effects volume</span><input type="range" min="0" max="1" step="0.05" data-setting="effects"></label>
+        <label><span data-t="settings.invert">Invert vertical look</span><input type="checkbox" data-setting="invert"></label>
+        <label><span data-t="settings.names">Show name tags</span><input type="checkbox" data-setting="names"></label>
+        <label><span data-t="settings.shake">Camera shake</span><input type="checkbox" data-setting="shake"></label>
+        <label><span data-t="settings.haptics">Vibration</span><input type="checkbox" data-setting="haptics"></label>
+        <label><span data-t="settings.perf">Show performance</span><input type="checkbox" data-setting="perf"></label>
+      </div>
+      <p class="note" id="graphics-note"></p>
+      <div class="actions">
+        <button class="primary" data-action="back" data-t="common.done">Done</button>
+        <button data-action="fullscreen" id="fullscreen-button" data-t="settings.fullscreen">Full screen</button>
+        <button data-action="install" id="install-button" data-t="settings.install" hidden>Install Boilover</button>
+      </div>
+    </div>
+  </section>
+
+  <section class="screen" id="help" hidden>
+    <div class="panel wide">
+      <h2 data-t="help.title">How to play</h2>
+      <p data-t="help.show">Each round sends some kettles through and the rest home. Win the last one to take the Golden Whistle.</p>
+      <p data-t="help.blast">Your steam blast is a dash in the air, a lunge on the ground, and a shove for anyone in its way. It recharges in two seconds.</p>
+      <div class="table-scroll">
+        <table>
+          <thead>
+            <tr>
+              <th></th>
+              <th data-t="help.keyboard">Keyboard and mouse</th>
+              <th data-t="help.pad">Gamepad</th>
+              <th data-t="help.touch">Touch</th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr>
+              <th data-t="help.move">Move</th>
+              <td data-t="help.move.keys">W A S D</td>
+              <td data-t="help.move.pad">Left stick</td>
+              <td data-t="help.move.touch">Left thumb</td>
+            </tr>
+            <tr>
+              <th data-t="help.look">Look</th>
+              <td data-t="help.look.keys">Mouse</td>
+              <td data-t="help.look.pad">Right stick</td>
+              <td data-t="help.look.touch">Drag on the right</td>
+            </tr>
+            <tr>
+              <th data-t="help.jump">Jump</th>
+              <td data-t="help.jump.keys">Space</td>
+              <td data-t="help.jump.pad">A or Cross</td>
+              <td data-t="touch.jump">Jump</td>
+            </tr>
+            <tr>
+              <th data-t="help.steam">Steam blast</th>
+              <td data-t="help.steam.keys">Shift, E or click</td>
+              <td data-t="help.steam.pad">X, B or a trigger</td>
+              <td data-t="touch.blast">Blast</td>
+            </tr>
+            <tr>
+              <th data-t="help.emote">Emote</th>
+              <td>1 2 3 4</td>
+              <td data-t="help.emote.pad">D-pad</td>
+              <td data-t="help.emote.touch">In the menu</td>
+            </tr>
+            <tr>
+              <th data-t="help.watch">Watch another kettle</th>
+              <td data-t="help.watch.keys">Q and R</td>
+              <td data-t="help.watch.pad">Bumpers</td>
+              <td data-t="help.watch.touch">Arrows</td>
+            </tr>
+            <tr>
+              <th data-t="help.skip">Skip (solo)</th>
+              <td>Enter</td>
+              <td data-t="help.skip.pad">Y or Triangle</td>
+              <td data-t="help.skip.touch">Skip button</td>
+            </tr>
+            <tr>
+              <th data-t="help.menu">Menu</th>
+              <td data-t="help.menu.keys">Esc or P</td>
+              <td data-t="help.menu">Menu</td>
+              <td data-t="help.menu.touch">Menu button</td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+      <div class="actions"><button class="primary" data-action="back" data-default data-t="common.done">Done</button></div>
+    </div>
+  </section>
+
+  <section class="screen side" id="lobby" hidden>
+    <div class="panel">
+      <h2 id="lobby-title" data-t="lobby.waiting">Waiting for kettles</h2>
+      <p id="lobby-detail" aria-live="polite"></p>
+      <div class="code-row" id="lobby-code" hidden>
+        <strong id="lobby-code-text"></strong>
+        <button data-action="share" data-t="lobby.copy">Copy invite</button>
+      </div>
+      <ul class="people" id="lobby-people"></ul>
+      <div class="actions">
+        <button class="primary" data-action="start" id="lobby-start" data-default data-t="lobby.start">Start the show</button>
+        <button data-action="leave" data-t="lobby.leave">Leave</button>
+      </div>
+    </div>
+  </section>
+
+  <section class="screen over-game" id="result" hidden>
+    <div class="result">
+      <h2 id="result-title"></h2>
+      <p id="result-detail"></p>
+      <ul class="lids" id="result-lids"></ul>
+      <div class="actions">
+        <button class="primary" data-action="skip" id="result-next" data-default data-t="result.next">Next round</button>
+        <button class="primary" data-action="retry" id="result-retry" data-t="common.retry-round">Retry round</button>
+        <button data-action="skip" id="result-watch" data-t="result.watch">Watch the rest</button>
+        <button data-action="rounds" id="result-rounds" data-t="result.choose">Choose a round</button>
+        <button data-action="leave" id="result-leave" data-t="common.main-menu">Main menu</button>
+      </div>
+    </div>
+  </section>
+
+  <section class="screen" id="podium" hidden>
+    <div class="winner">
+      <h2 id="podium-title"></h2>
+      <p id="podium-detail"></p>
+      <div class="actions">
+        <button class="primary" data-action="again" id="podium-again" data-default data-t="common.play-again">Play again</button>
+        <button data-action="leave" data-t="common.main-menu">Main menu</button>
+      </div>
+    </div>
+  </section>
+
+  <section class="screen over-game dim" id="pause" hidden>
+    <div class="panel">
+      <h2 id="pause-title" data-t="pause.title">Menu</h2>
+      <div class="stack">
+        <button class="primary" data-action="resume" data-default data-t="pause.resume">Resume</button>
+        <button data-action="retry" id="pause-retry" data-t="pause.restart">Restart round</button>
+        <button data-action="settings" data-t="settings.title">Settings</button>
+        <button data-action="help" data-t="help.title">How to play</button>
+        <button data-action="leave" data-t="pause.leave">Leave the show</button>
+      </div>
+      <h3 data-t="pause.emote">Emote</h3>
+      <div class="emotes" id="emote-list"></div>
+    </div>
+  </section>
+
+  <section class="screen over-game dim" id="notice" hidden>
+    <div class="panel" role="alertdialog" aria-labelledby="notice-title" aria-describedby="notice-detail">
+      <h2 id="notice-title"></h2>
+      <p id="notice-detail"></p>
+      <div class="actions">
+        <button class="primary" data-action="notice-solo" id="notice-solo" data-t="notice.solo">Play solo</button>
+        <button data-action="leave" data-default data-t="common.main-menu">Main menu</button>
+      </div>
+    </div>
+  </section>
+
+  <p id="toast" role="status" hidden></p>
+</body>
+</html>

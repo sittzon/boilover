@@ -1,0 +1,11 @@
+{
+  "version": "0.0.1",
+  "configurations": [
+    {
+      "name": "boilover",
+      "runtimeExecutable": "node",
+      "runtimeArgs": ["server/main.js"],
+      "port": 8080
+    }
+  ]
+}
