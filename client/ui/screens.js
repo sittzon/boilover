@@ -1,15 +1,16 @@
 // The HTML screens: one on top at a time, and what each shows. The app decides when.
-import { ROOM, STATUS, TICK_RATE } from '../../shared/config.js';
+import { ROOM, STATUS, BOTS_FILL, TICK_RATE } from '../../shared/config.js';
 import { ENAMELS, HATS, EMOTE_COUNT } from '../../shared/looks.js';
-import { ROUND_INFO } from '../../shared/levels/index.js';
+import { ROUND_INFO, isFinal, botsBeside } from '../../shared/levels/index.js';
 import { $, element, cssColor, setHidden } from './dom.js';
 import { roundText, playerName } from '../i18n/index.js';
 import { say, sayAttribute, plain } from './text.js';
 
 export class Screens {
   // actions: name -> handler(dataset); onLook(look); onSetting(key, value)
-  constructor({ actions, onLook, onSetting, onJoin, onClick }) {
+  constructor({ actions, onLook, onSetting, onJoin, onBots, onClick }) {
     this.all = [...document.querySelectorAll('.screen')];
+    this.lobby = { joined: false };
     this.current = null;
     this.onLook = onLook;
     document.addEventListener('click', (event) => {
@@ -31,6 +32,12 @@ export class Screens {
       input.addEventListener(input.type === 'range' ? 'input' : 'change', () => onSetting(input.dataset.setting, read()));
       input.addEventListener('change', () => input.blur());
     }
+    const count = $('lobby-bots-count');
+    count.addEventListener('input', () => this.showBotCount());
+    count.addEventListener('change', () => {       // once, at the end of a drag
+      onBots(Number(count.value));
+      count.blur();
+    });
     this.buildLocker();
     this.buildRounds();
     this.buildEmotes();
@@ -111,34 +118,74 @@ export class Screens {
   }
 
   fillLobby(session) {
-    const { roster, kind, code } = session, people = [...roster.players.values()].filter((p) => !p.bot && p.online);
-    const isPrivate = kind === ROOM.PRIVATE;
-    say($('lobby-title'), isPrivate ? 'party.title' : 'lobby.waiting');
+    const { roster, kind, code, id } = session, people = [...roster.players.values()].filter((p) => !p.bot);
+    const isPrivate = kind === ROOM.PRIVATE, solo = kind === ROOM.SOLO, joined = roster.players.has(id);
+    const { bots } = roster, house = botsBeside(bots, people.length), mine = session.ready;
+    say($('lobby-title'), isPrivate ? 'party.title' : solo ? 'title.solo' : 'lobby.waiting');
     setHidden($('lobby-code'), !isPrivate);
     plain($('lobby-code-text'), code);
-    setHidden($('lobby-start'), !isPrivate || !session.isHost);
+
+    setHidden($('lobby-field'), !joined);
+    say($('lobby-summary'), 'lobby.summary', { people: people.length, bots: house, total: people.length + house });
+    setHidden($('lobby-bots'), !session.isHost);
+    setHidden($('lobby-chooser'), session.isHost || !roster.players.has(roster.host));
+    say($('lobby-chooser'), 'lobby.chooser');
+    const mode = bots === 0 ? 'none' : bots === BOTS_FILL ? 'fill' : 'some';
+    for (const each of ['none', 'some', 'fill']) {
+      const button = $(`lobby-bots-${each}`);
+      button.classList.toggle('on', each === mode);
+      button.setAttribute('aria-pressed', String(each === mode));
+    }
+    setHidden($('lobby-some'), mode !== 'some');
+    const count = $('lobby-bots-count');
+    if (mode === 'some' && document.activeElement !== count) {
+      count.value = bots;
+      this.showBotCount();
+    }
+
+    const ok = $('lobby-ready');
+    setHidden(ok, !joined);
+    say(ok, mine ? 'lobby.unready' : 'lobby.ready');
+    ok.classList.toggle('primary', !mine);
+    this.lobby = {
+      short: !session.local && people.length + house < 2,
+      waiting: people.filter((p) => !p.ready || !p.online).length,
+      mine, solo, joined,
+    };
     $('lobby-people').replaceChildren(...people.map((p) => {
       const dot = element('i');
       dot.style.background = cssColor(ENAMELS[p.look.body]);
       const label = element('span');
-      if (p.id === session.id) say(label, 'lobby.you', { name: () => playerName(p) });
+      const tag = p.id === id ? (p.id === roster.host ? 'lobby.you-host' : 'lobby.you') : p.id === roster.host ? 'lobby.host-tag' : '';
+      if (tag && people.length > 1) say(label, tag, { name: () => playerName(p) });
+      else if (p.id === id) say(label, 'lobby.you', { name: () => playerName(p) });
       else plain(label, playerName(p));
-      return element('li', {}, dot, label);
+      const state = element('em');
+      say(state, !p.online ? 'lobby.away' : p.ready ? 'lobby.is-ready' : 'lobby.not-ready');
+      return element('li', { className: p.ready && p.online ? 'ready' : '' }, dot, label, state);
     }));
-    this.lobbyPeople = people.length;
+  }
+
+  showBotCount() {
+    plain($('lobby-bots-number'), $('lobby-bots-count').value);
   }
 
   updateLobby(session) {
-    const n = this.lobbyPeople || 1, node = $('lobby-detail');
-    if (session.kind === ROOM.PRIVATE) say(node, session.isHost ? 'lobby.host' : 'lobby.guest', { n });
-    else say(node, 'lobby.public', { n, seconds: Math.ceil((session.latest?.timer ?? 0) / TICK_RATE) });
+    const { short, waiting, mine, solo, joined } = this.lobby, node = $('lobby-detail');
+    const timer = session.latest?.timer ?? 0;
+    if (!joined) say(node, 'lobby.joining');
+    else if (short) say(node, 'lobby.short');
+    else if (solo) say(node, 'lobby.solo');
+    else if (!waiting) say(node, 'lobby.starting', { seconds: Math.max(1, Math.ceil(timer / TICK_RATE)) });
+    else if (mine) say(node, 'lobby.waiting-for', { n: waiting });
+    else say(node, 'lobby.press');
   }
 
   fillResult(session) {
     const { round, latest, id, kind } = session, me = latest.players.get(id);
     const practice = kind === ROOM.PRACTICE, solo = kind === ROOM.SOLO;
     const through = me?.status === STATUS.QUALIFIED, out = !!me && !through;
-    const last = round.index === ROUND_INFO.length - 1;
+    const last = isFinal(round.index);
     const name = () => roundText(round.level.id, 'name');
     if (through) say($('result-title'), last ? 'banner.won' : 'banner.through');
     else if (out) say($('result-title'), 'banner.out');
@@ -184,7 +231,10 @@ export class Screens {
     if (won) say(title, 'podium.won');
     else if (player) say(title, 'podium.wins', { name: () => playerName(player) });
     else say(title, 'podium.nobody');
-    say($('podium-detail'), won ? 'podium.won-detail' : 'podium.detail');
+    const n = session.roster.players.size;       // everyone who started, house kettles too
+    if (!won) say($('podium-detail'), 'podium.detail');
+    else if (n > 1) say($('podium-detail'), 'podium.won-detail', { n });
+    else say($('podium-detail'), 'podium.won-alone');
     setHidden($('podium-again'), session.kind === ROOM.PRIVATE && !session.isHost);
   }
 

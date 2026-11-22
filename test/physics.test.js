@@ -9,7 +9,7 @@ import { LevelBuilder } from '../shared/levels/builder.js';
 import { Reader, Writer } from '../engine/wire/codec.js';
 
 function flat(extra = () => {}) {
-  const L = new LevelBuilder({ id: 'test', kind: 'final' }, 1);
+  const L = new LevelBuilder({ id: 'test', kind: 'survival' }, 1);
   L.box(0, 0, 0, 200, 200);
   extra(L);
   L.spawns.push([0, 0.05, 0, 0]);

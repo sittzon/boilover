@@ -15,9 +15,9 @@ Node 22 or newer. Nothing to install.
 
 | Mode | |
 | --- | --- |
-| Play | Online show. The lobby runs 15 seconds, then house kettles fill the seats up to 64. |
-| Solo show | The whole show on your device, also offline. Retry a round when you go out. |
-| Private party | A room with a five-character code and an invite link. The host starts it. |
+| Play | Online show. Starts when everyone in the lobby has pressed OK. |
+| Solo show | The whole show on your device, also offline. Pick the bots, press OK. Retry a round when you go out. |
+| Private party | A room with a five-character code and an invite link. Starts when everyone has pressed OK. |
 | Practice a round | Any of the six, with the field it has in a show. |
 
 | | Keyboard and mouse | Gamepad | Touch |
@@ -28,6 +28,18 @@ Node 22 or newer. Nothing to install.
 | Steam blast | Shift, E or click | X, B or a trigger | Blast |
 | Emote | 1-4 | D-pad | Menu |
 | Skip (solo) | Enter | Y / Triangle | Skip button |
+
+## Lobbies and bots
+
+- Every lobby waits until everyone in it has pressed OK, however long that takes, then counts three seconds. Someone
+  joining, taking OK back, or a change of bots stops the count.
+- The host (whoever has been there longest) picks no bots, 1-63 of them, or fill to 64. A change clears the OKs. The
+  choice is remembered for lobbies that player opens.
+- Online needs two kettles in all, so with no bots it waits for a second person. Solo can be played all alone.
+- A dropped connection is waited for: 15 seconds in a public lobby, three minutes in a party.
+- With no bots, none ever takes over: whoever drops out mid-show stands still for 45 seconds and is then out. With
+  bots on, a bot takes over.
+- Practice starts at once, with the field that round has in a show.
 
 ## Languages
 
@@ -43,13 +55,14 @@ an `<option>` in `public/index.html`. `npm test` fails on a missing key, and
 | # | Round | Kind | Through, of 64 |
 | --- | --- | --- | --- |
 | 1 | Morning Rush | Race: whisks, belts, vents, pistons, ladles | 42 |
-| 2 | Hot Plates | Score: hold the hobs that are lit | 30 |
-| 3 | Clockwork Crossing | Race: cogs, rafts, lifts, the great wheel | 20 |
-| 4 | Spillway | Race: four glazed chutes downhill | 14 |
-| 5 | Lazy Susan | Survival: turning plates that fall, dumpling cannons | 8 |
-| 6 | The Tempest | Final: lightning takes the islands | 1 |
+| 2 | Clockwork Crossing | Race: cogs, rafts, lifts, the great wheel | 30 |
+| 3 | Spillway | Race: four glazed chutes downhill | 20 |
+| 4 | Lazy Susan | Survival: turning plates that fall, dumpling cannons | 14 |
+| 5 | The Tempest | Survival: lightning takes the islands | 8 |
+| 6 | Hot Plates | Final: first to fill the gauge on the lit hobs | 1 |
 
-Smaller fields scale the targets. A show takes five to six minutes.
+A show takes five to six minutes. A smaller one follows the same curve down to a final of about the square root of
+the show, never fewer than two, so with a handful of kettles some rounds send everyone through.
 
 ## Layout
 
@@ -126,7 +139,7 @@ frame rate. On touch devices that cannot hold 60 it settles on a steady 30.
 ## Adding a round
 
 1. Copy a module in `shared/levels/`, lay it out with the builder, give the bots a route (`L.node`) or perches.
-2. Add it to `ROUNDS` and `THROUGH` in `shared/levels/index.js`.
+2. Add it to `ROUNDS` and `THROUGH` in `shared/levels/index.js`. The last in the list is the final, whatever its kind.
 3. `node test/soak.js 10 <index>` shows whether bots finish it, how long it takes and where they fall.
 
 ## Assets
@@ -168,7 +181,7 @@ pass WebSocket upgrades on `/ws`.
 | `MAX_PER_IP` | 80 | Sockets per address (a LAN party shares one) |
 | `TRUST_PROXY` | off | `1` behind a proxy that overwrites X-Forwarded-For |
 | `ALLOWED_ORIGINS` | any | Comma separated |
-| `LOBBY_SECONDS` | 15 | |
+| `LOBBY_SECONDS` | 3 | The count after the last OK |
 | `STATS_TOKEN` | off | Opens `/api/stats` to tools on the same machine that send it |
 | `DEV` | off | `1` reads files from disk on each request |
 

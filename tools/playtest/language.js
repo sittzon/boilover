@@ -4,6 +4,7 @@ import { mkdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { createGameServer } from '../../server/main.js';
 import { PHASE } from '../../shared/config.js';
+import { ROUND_INFO } from '../../shared/levels/index.js';
 import { LANGUAGES } from '../../client/i18n/index.js';
 import { launch, AUTOPILOT } from './browser.js';
 
@@ -90,13 +91,24 @@ for (const [size, [width, height, mobile]] of Object.entries(SIZES)) {
     await look('toast');
     await run('BOILOVER.begin({ kind: 1, fresh: true })');
     await look('lobby', 1500);
+    await run("document.getElementById('lobby-bots-some').click()");
+    await look('lobby-some', 900);
+    await run("document.getElementById('lobby-bots-none').click()");
+    await page.sleep(500);
+    await run("document.getElementById('lobby-ready').click()");
+    await look('lobby-alone', 900);
+    await run('BOILOVER.toTitle()');
+    await run('BOILOVER.begin({ kind: 2 })');
+    await look('lobby-solo', 1500);
+    await run("document.getElementById('lobby-bots-fill').click()");
+    await page.sleep(400);
     await run('BOILOVER.toTitle()');
     await page.evaluate(AUTOPILOT);
-    for (const round of [0, 1, 2, 3, 4, 5]) {
+    for (const [round, info] of ROUND_INFO.entries()) {
       await run(`BOILOVER.begin({ kind: 3, round: ${round} })`);
       await look(`intro-${round}`, 1700);
       await run('BOILOVER.show.session.skip()');
-      await look(`play-${round}`, round === 1 ? 5000 : 4000);
+      await look(`play-${round}`, info.kind === 'score' ? 5000 : 4000);
     }
     await run('BOILOVER.show.openMenu()');
     await look('pause');

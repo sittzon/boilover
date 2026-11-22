@@ -1,4 +1,4 @@
-// Round 4. Somebody spilled the tea: four glazed chutes, downhill all the way.
+// Somebody spilled the tea: four glazed chutes, downhill all the way.
 import { LevelBuilder, STYLE, COL, KIND } from './builder.js';
 import { lerp } from '../../engine/core/math.js';
 

@@ -152,6 +152,13 @@ async function connect(child, profile, { width = 1280, height = 720, dpr = 1, mo
   };
 }
 
+// What a player does in a lobby.
+export const PRESS_OK = `(() => {
+  const button = document.getElementById('lobby-ready');
+  if (!BOILOVER.show?.session.ready && !button.hidden) button.click();
+  return true;
+})()`;
+
 // The player's input from a bot brain, through the real controls, prediction and netcode.
 export const AUTOPILOT = `(async () => {
   const { BotBrain, ThinkBudget } = await import('/shared/bots/brain.js');

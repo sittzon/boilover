@@ -11,7 +11,7 @@ export const COL = {
   coral: 0xf08a5d, teal: 0x1f8a8c, deep: 0x17606b, mint: 0x9fd8bf, cobalt: 0x2c5bb0, sky: 0x8fbfe0,
   iron: 0x34424a, wood: 0xb9794a, dark: 0x7a4a35, leaf: 0x4e9a55, hot: 0xff6a26,
 };
-export const KIND = { RACE: 'race', SCORE: 'score', SURVIVAL: 'survival', FINAL: 'final' };
+export const KIND = { RACE: 'race', SCORE: 'score', SURVIVAL: 'survival' };
 
 export class LevelBuilder {
   constructor(info, seed) {

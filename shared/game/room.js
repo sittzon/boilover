@@ -1,13 +1,13 @@
 // A room: a lobby, then a show of rounds, then a podium. No DOM and no Node: the server runs many, and the browser
 // runs one in a worker for solo and practice, over the same protocol.
 import {
-  MAX_PLAYERS, SNAPSHOT_EVERY, TICK_RATE, ROOM, PHASE, STATUS, E,
+  MAX_PLAYERS, BOTS_FILL, SNAPSHOT_EVERY, TICK_RATE, ROOM, PHASE, STATUS, E,
   LOBBY_TICKS, RESULT_TICKS, PODIUM_TICKS, seconds,
 } from '../config.js';
 import { IDLE } from '../physics.js';
 import { BotBrain, ThinkBudget } from '../bots/brain.js';
 import { botIdentity } from '../looks.js';
-import { ROUNDS, THROUGH } from '../levels/index.js';
+import { ROUNDS, THROUGH, botsBeside } from '../levels/index.js';
 import { mulberry32 } from '../../engine/core/math.js';
 import { Writer } from '../../engine/wire/codec.js';
 import { NONE, writeKick, writeWelcome, writeRoster, writeRound, writeSelf, writeShared } from '../protocol.js';
@@ -18,8 +18,9 @@ const INPUT_SLOTS = 128;
 const INPUT_HOLD = seconds(0.5);      // a missing input repeats the last one this long
 const RESUME_WINDOW = seconds(45);
 const PARTY_RESUME_WINDOW = seconds(180);   // long enough to go and send someone the code
-const PARTY_IDLE = seconds(20 * 60);        // a lobby nobody joins or starts
 const EMOTE_GAP = seconds(0.8);
+const LOBBY_RESUME_WINDOW = seconds(15);    // a closed tab must not hold up a public start for long
+const ROSTER_GAP = seconds(0.15);     // lobby changes are cheap to send, and go to everyone
 const OVER_LINGER = seconds(300);     // a finished room's hold on a server slot
 
 class Queue {
@@ -43,6 +44,8 @@ class Player {
     this.held = IDLE;
     this.heldAt = -1;
     this.newest = 0;
+    this.ready = false;
+    this.gone = false;   // left a show that has no bots to take over
   }
 
   // the input for a tick: the one sent for it, or briefly the last one again
@@ -55,10 +58,14 @@ class Player {
 
 export class Room {
   // createSession(conn): what delivers events and snapshots to one connection
-  constructor({ kind, code = '', round = 0, createSession, budget = 520, lobbyTicks = LOBBY_TICKS, fill = MAX_PLAYERS }) {
-    Object.assign(this, { kind, code, createSession, lobbyTicks, fill });
+  // bots: a number, or BOTS_FILL; lobbyTicks: from the last OK to the start
+  constructor({ kind, code = '', round = 0, bots = BOTS_FILL, createSession, budget = 520, lobbyTicks = LOBBY_TICKS }) {
+    Object.assign(this, { kind, code, createSession, lobbyTicks: kind === ROOM.SOLO ? 0 : lobbyTicks });
+    this.bots = bots < MAX_PLAYERS ? bots : BOTS_FILL;
+    this.botsTakeOver = true;
+    this.showSize = MAX_PLAYERS;
     // a practice round has the field it would have in a show
-    if (kind === ROOM.PRACTICE && round > 0 && round < THROUGH.length) this.fill = THROUGH[round - 1];
+    this.practiceField = round > 0 && round < THROUGH.length ? THROUGH[round - 1] : MAX_PLAYERS;
     this.sequence = kind === ROOM.PRACTICE ? [Math.min(ROUNDS.length - 1, round)] : ROUNDS.map((_, i) => i);
     this.seed = randomSeed();
     this.rng = mulberry32(this.seed);
@@ -68,6 +75,7 @@ export class Room {
     this.events = new Queue();
     this.sharedWriter = new Writer(1024);
     this.rosterDirty = true;
+    this.rosterAt = -ROSTER_GAP;
     this.toLobby();
   }
 
@@ -77,15 +85,25 @@ export class Room {
   get joinable() { return this.phase === PHASE.LOBBY && this.connected.length < MAX_PLAYERS; }
   get hostId() { return this.connected[0]?.id ?? NONE; }
 
+  // online it takes two to race; alone on your own device is fine
+  get canStart() {
+    const people = this.humans.length;
+    return people > 0 && (this.isLocal || people + botsBeside(this.bots, people) >= 2);
+  }
+
+  // everyone with a seat, so someone reconnecting is waited for
+  get allReady() { return this.humans.every((p) => p.ready && p.conn); }
+
   toLobby() {
     this.phase = PHASE.LOBBY;
-    this.timer = this.kind === ROOM.PUBLIC ? this.lobbyTicks : 0;
+    this.timer = 0;
+    this.counting = false;
+    for (const p of this.players.values()) p.ready = false;
     this.round = null;
     this.roundMsg = null;
     this.roundAt = 0;
     this.winner = NONE;
     this.skip = false;
-    this.lobbySince = this.tick;
   }
 
   // -- people -------------------------------------------------------------------------------------------------------
@@ -96,14 +114,14 @@ export class Room {
       const away = this.humans.filter((q) => !q.conn).sort((a, b) => a.lostAt - b.lostAt)[0];
       if (away) this.leave(away);
     }
-    this.lobbySince = this.tick;
+    this.counting = false;
+    this.timer = 0;
     let id = 0;
     while (this.players.has(id)) id++;
     const p = new Player(id, { name, look, bot: false, seed: this.seed });
     this.players.set(id, p);
     this.attach(p, conn);
-    if (this.isLocal) this.startShow();
-    else if (this.kind === ROOM.PUBLIC && this.connected.length >= MAX_PLAYERS) this.timer = Math.min(this.timer, seconds(2));
+    if (this.kind === ROOM.PRACTICE) this.startShow();
     return p;
   }
 
@@ -118,7 +136,7 @@ export class Room {
     p.newest = this.tick;
     this.rosterDirty = true;
     conn.send(writeWelcome({ id: p.id, tick: this.tick, token: p.token, kind: this.kind, code: this.code }));
-    conn.send(writeRoster(this.hostId, [...this.players.values()]));
+    conn.send(this.roster());
     if (this.roundMsg) conn.send(this.roundMsg);
   }
 
@@ -128,13 +146,19 @@ export class Room {
     this.rosterDirty = true;
   }
 
-  // for good: gone from a lobby, a bot for the rest of a show
+  // for good: gone from a lobby; from a show a bot takes over, or with bots off the kettle is out
   leave(p) {
     this.detach(p);
     p.token = '';
-    if (this.phase === PHASE.LOBBY) this.players.delete(p.id);
-    else p.bot = true;
+    if (this.phase === PHASE.LOBBY) { this.players.delete(p.id); return; }
+    p.bot = true;
+    if (this.botsTakeOver) return;
+    p.gone = true;
+    const entry = this.round?.byId.get(p.id);
+    if (entry && this.phase === PHASE.ROUND) this.round.forfeit(entry);
   }
+
+  roster() { return writeRoster(this.hostId, this.bots, [...this.players.values()]); }
 
   resumable(token) {
     if (!token) return null;
@@ -150,8 +174,20 @@ export class Room {
 
   // -- what people ask for -------------------------------------------------------------------------------------------
 
-  requestStart(p) {
-    if (this.kind === ROOM.PRIVATE && this.phase === PHASE.LOBBY && p.id === this.hostId) this.startShow();
+  requestReady(p, ready, bots) {
+    if (this.phase !== PHASE.LOBBY || p.ready === ready || (ready && bots !== this.bots)) return;
+    p.ready = ready;
+    this.rosterDirty = true;
+  }
+
+  // the host's choice; everyone then OKs it again
+  requestBots(p, bots) {
+    if (this.phase !== PHASE.LOBBY || p.id !== this.hostId) return;
+    const value = bots < MAX_PLAYERS ? bots : BOTS_FILL;
+    if (value === this.bots) return;
+    this.bots = value;
+    for (const q of this.players.values()) q.ready = false;
+    this.rosterDirty = true;
   }
 
   requestAgain(p) {
@@ -160,7 +196,7 @@ export class Room {
     for (const q of [...this.players.values()]) if (q.bot || !q.conn) this.players.delete(q.id);
     this.rosterDirty = true;
     this.toLobby();
-    if (this.isLocal) this.startShow();
+    if (this.kind === ROOM.PRACTICE) this.startShow();
   }
 
   // local shows only: the same round again, with the same field
@@ -194,11 +230,17 @@ export class Room {
   // -- the show ------------------------------------------------------------------------------------------------------
 
   startShow() {
-    for (let id = 0; this.players.size < this.fill && id < MAX_PLAYERS; id++) {
+    const practice = this.kind === ROOM.PRACTICE, people = this.players.size;
+    const field = practice ? this.practiceField : people + botsBeside(this.bots, people);
+    this.botsTakeOver = practice || this.bots !== 0;
+    this.showSize = practice ? MAX_PLAYERS : field;
+    for (let id = 0; this.players.size < field && id < MAX_PLAYERS; id++) {
       if (this.players.has(id)) continue;
       this.players.set(id, new Player(id, { ...botIdentity(id, this.rng), bot: true, seed: this.seed }));
     }
     this.rosterDirty = true;
+    this.rosterAt = -ROSTER_GAP;     // the names go out with the round
+    this.counting = false;
     this.winner = NONE;
     this.beginRound(0, [...this.players.values()]);
   }
@@ -207,7 +249,7 @@ export class Room {
     const index = this.sequence[at];
     this.roundAt = at;
     this.round = new Round({
-      index, seed: randomSeed(), players: field, budget: this.budget, emit: (type, a, b) => this.emit(type, a, b),
+      index, seed: randomSeed(), players: field, show: this.showSize, budget: this.budget, emit: (type, a, b) => this.emit(type, a, b),
     });
     this.phase = PHASE.ROUND;
     this.skip = false;
@@ -227,7 +269,8 @@ export class Room {
 
   control(entry) {
     const p = entry.player;
-    return !p.bot && p.conn && !this.skip ? p.inputFor(this.tick) : null;
+    if (!p.bot && p.conn && !this.skip) return p.inputFor(this.tick);
+    return this.botsTakeOver ? null : IDLE;
   }
 
   endRound() {
@@ -245,10 +288,13 @@ export class Room {
 
   afterResult() {
     this.choiceMade = false;
-    const through = this.round.qualified.map((e) => e.player);
+    const last = this.roundAt + 1 === this.sequence.length;
+    // who won keeps the Whistle, gone or not; only those still here play on
+    const through = this.round.qualified.map((e) => e.player).filter((p) => last || !p.gone);
+    const playOn = through.length > 1 || (through.length === 1 && this.showSize === 1);
     if (this.kind === ROOM.PRACTICE) {
       this.phase = PHASE.OVER;
-    } else if (this.roundAt + 1 < this.sequence.length && through.length) {
+    } else if (!last && playOn) {
       this.beginRound(this.roundAt + 1, through);
     } else {
       this.winner = through[0]?.id ?? NONE;
@@ -263,9 +309,16 @@ export class Room {
     if (this.timer > 0) this.timer--;
     switch (this.phase) {
       case PHASE.LOBBY: {
-        if (this.kind !== ROOM.PUBLIC) break;
-        if (!this.connected.length) this.timer = this.lobbyTicks;
-        else if (this.timer === 0) this.startShow();
+        if (!this.canStart || !this.allReady) {
+          this.counting = false;
+          this.timer = 0;
+          break;
+        }
+        if (!this.counting) {
+          this.counting = true;
+          this.timer = this.lobbyTicks;
+        }
+        if (this.timer === 0) this.startShow();
         break;
       }
       case PHASE.ROUND: {
@@ -294,9 +347,10 @@ export class Room {
     for (const p of this.players.values()) {
       if (!p.bot && !p.conn && this.tick - p.lostAt > this.resumeWindow) this.leave(p);
     }
-    if (this.rosterDirty) {
+    if (this.rosterDirty && (this.phase !== PHASE.LOBBY || this.tick - this.rosterAt >= ROSTER_GAP)) {
       this.rosterDirty = false;
-      this.broadcast(writeRoster(this.hostId, [...this.players.values()]));
+      this.rosterAt = this.tick;
+      this.broadcast(this.roster());
     }
     if (this.tick % SNAPSHOT_EVERY === 0) this.flush();
   }
@@ -307,14 +361,14 @@ export class Room {
     return true;
   }
 
+  // never a lobby: it waits for as long as anyone is in it
   get expired() {
-    if (this.isLocal) return false;
-    if (this.phase === PHASE.OVER) return this.tick - this.overSince > OVER_LINGER;
-    return this.kind === ROOM.PRIVATE && this.phase === PHASE.LOBBY && this.tick - this.lobbySince > PARTY_IDLE;
+    return !this.isLocal && this.phase === PHASE.OVER && this.tick - this.overSince > OVER_LINGER;
   }
 
   get resumeWindow() {
-    return this.kind === ROOM.PRIVATE && this.phase === PHASE.LOBBY ? PARTY_RESUME_WINDOW : RESUME_WINDOW;
+    if (this.phase !== PHASE.LOBBY) return RESUME_WINDOW;
+    return this.kind === ROOM.PRIVATE ? PARTY_RESUME_WINDOW : LOBBY_RESUME_WINDOW;
   }
 
   timeLeft() {

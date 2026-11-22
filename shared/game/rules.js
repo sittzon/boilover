@@ -9,11 +9,11 @@ const enough = (round) => round.qualified.length >= round.target || round.playin
 
 // top up the qualified to the target with the best of those still playing, and knock the rest out
 function settle(round, score) {
-  const left = round.entries.filter((e) => e.status === STATUS.PLAYING).sort((a, b) => score(b) - score(a) || a.id - b.id);
-  for (const e of left) {
-    if (round.qualified.length < round.target) round.qualify(e);
-    else round.eliminate(e);
-  }
+  const left = round.entries.filter((e) => e.status === STATUS.PLAYING).sort((a, b) => score(b) - score(a) || b.lot - a.lot);
+  const through = left.splice(0, Math.max(0, round.target - round.qualified.length));
+  for (const e of through) round.qualify(e);
+  // worst first: the podium takes the last two out as second and third
+  for (const e of left.reverse()) round.eliminate(e);
 }
 
 const race = {
@@ -32,42 +32,54 @@ const race = {
 
 const score = {
   update(round) {
-    const { level } = round;
-    if (round.tick % HOB.every === 0) {
-      const lit = litHobs(level, spellAt(round.tick)).map((i) => level.burners[i]);
-      for (const e of round.entries) {
-        const b = e.body;
-        if (e.status !== STATUS.PLAYING || b.mode === MODE.RESPAWN || b.mode === MODE.STUN) continue;
+    const { level } = round, full = HOB.target * HOB.every, ready = [];
+    const lit = litHobs(level, spellAt(round.tick)).map((i) => level.burners[i]);
+    for (const e of round.entries) {
+      const b = e.body;
+      if (e.status !== STATUS.PLAYING) continue;
+      if (b.mode !== MODE.RESPAWN && b.mode !== MODE.STUN) {
         for (const h of lit) {
           const dx = b.x - h.x, dz = b.z - h.z;
           if (dx * dx + dz * dz > h.r * h.r || b.y < h.y - 0.3 || b.y > h.y + 2.2) continue;
-          e.score++;
-          if (e.score >= HOB.target && round.qualified.length < round.target) round.qualify(e);
+          e.heat++;                              // every tick, so ties are rare
+          e.score = Math.floor(e.heat / HOB.every);
           break;
         }
       }
+      if (e.heat >= full) ready.push(e);
+    }
+    ready.sort((a, b) => b.heat - a.heat);
+    const places = round.target - round.qualified.length, next = ready[places];
+    for (const e of ready.slice(0, places)) {
+      if (next && e.heat === next.heat) break;   // level for the last place: play on until one leads
+      round.qualify(e);
     }
     return enough(round) || timeUp(round);
   },
-  finish: (round) => settle(round, (e) => e.score),
+  finish: (round) => settle(round, (e) => e.heat),
 };
 
 const survival = {
   update(round) {
-    for (const e of round.entries) {
-      if (e.status === STATUS.PLAYING && e.body.mode === MODE.RESPAWN) round.eliminate(e);
+    const fallen = round.entries.filter((e) => e.status === STATUS.PLAYING && e.body.mode === MODE.RESPAWN);
+    // the last out can still go through, so falling together must not rank by the list
+    for (const e of fallen.sort((a, b) => a.lot - b.lot)) {
+      if (round.open) round.qualify(e);
+      else round.eliminate(e);
     }
-    const contested = round.target < round.entries.length;
-    return round.playing === 0 || (contested && round.playing <= round.target) || timeUp(round);
+    const n = round.entries.length;
+    // with nobody to send home it lasts until one is left
+    const settled = round.open ? n > 1 && round.playing <= 1 : n > round.target && round.playing <= round.target;
+    return round.playing === 0 || settled || timeUp(round);
   },
   finish(round) {
-    const standing = round.entries.filter((e) => e.status === STATUS.PLAYING).sort((a, b) => b.body.y - a.body.y || a.id - b.id);
-    // the final has one winner even on time; a survival round passes everyone still standing
-    const keep = round.level.kind === KIND.FINAL ? round.target : standing.length;
+    const standing = round.entries.filter((e) => e.status === STATUS.PLAYING).sort((a, b) => b.body.y - a.body.y || b.lot - a.lot);
+    // a final has one winner even on time; a survival round passes everyone still standing
+    const keep = round.final ? round.target : standing.length;
     standing.forEach((e, i) => (i < keep ? round.qualify(e) : round.eliminate(e)));
     // several went down in the same moment: the last to fall go through
     while (round.qualified.length < round.target && round.out.length) round.qualify(round.out[round.out.length - 1]);
   },
 };
 
-export const RULES = { [KIND.RACE]: race, [KIND.SCORE]: score, [KIND.SURVIVAL]: survival, [KIND.FINAL]: survival };
+export const RULES = { [KIND.RACE]: race, [KIND.SCORE]: score, [KIND.SURVIVAL]: survival };

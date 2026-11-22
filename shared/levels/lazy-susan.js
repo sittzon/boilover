@@ -1,4 +1,4 @@
-// Round 5. The turntable is being cleared, plate by plate, while the dumpling cannons serve.
+// The turntable is being cleared, plate by plate, while the dumpling cannons serve.
 import { LevelBuilder, STYLE, COL, KIND, around, facing } from './builder.js';
 import { TAU } from '../../engine/core/math.js';
 

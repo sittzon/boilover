@@ -5,7 +5,7 @@ import net from 'node:net';
 import { createGameServer } from '../server/main.js';
 import { Session } from '../client/game/session.js';
 import { BotBrain, ThinkBudget } from '../shared/bots/brain.js';
-import { ROOM, MODE, seconds } from '../shared/config.js';
+import { ROOM, MODE, PHASE, seconds } from '../shared/config.js';
 
 const CLIENTS_PER_THREAD = 11;
 
@@ -46,7 +46,8 @@ async function main() {
     const conn = { open: true, bufferedAmount: 0, send() {}, close() {}, terminate() {} };
     const { Room } = await import('../shared/game/room.js');
     const room = new Room({ kind: ROOM.PRIVATE, createSession: game.hub.createSession });
-    room.requestStart(room.join(conn, 'Company', { body: 0, trim: 1, hat: 0 }));
+    room.join(conn, 'Company', { body: 0, trim: 1, hat: 0 });
+    room.startShow();
     game.hub.rooms.add(room);
   }
 
@@ -86,7 +87,7 @@ function client(url, i) {
     join: { kind: ROOM.PUBLIC, fresh: true, look: { body: i % 16, trim: (i + 3) % 16, hat: i % 8 } },
   });
   const brain = new BotBrain(i, 777), budget = new ThinkBudget(1e6), errors = [];
-  let level = null, played = false;
+  let level = null, played = false, saidOk = 0;
   const correct = session.me.correct.bind(session.me);
   session.me.correct = (...args) => {
     const { body } = session.me, { x, y, z, mode } = body, was = session.me.active;
@@ -110,6 +111,10 @@ function client(url, i) {
     session,
     frame(dt) {
       session.update(dt, sample);
+      if (session.phase === PHASE.LOBBY && session.id >= 0 && !session.ready && performance.now() - saidOk > 500) {
+        session.setReady(true);
+        saidOk = performance.now();
+      }
       while (session.nextEvent());
     },
     report(elapsed) {

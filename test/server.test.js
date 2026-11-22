@@ -55,6 +55,9 @@ function statsStatus(game, headers = {}) {
 
 test('the public queue gathers players into one show', () => withServer({ roomOptions: { lobbyTicks: 30 } }, async (game) => {
   const a = join(game, { name: 'Ada' }), b = join(game, { name: '<b>Bo</b>' });
+  await until(() => a.session.roster.players.size === 2 && b.session.roster.players.size === 2);
+  a.session.setReady(true);
+  b.session.setReady(true);
   await until(() => a.session.round && b.session.round && a.session.latest && b.session.latest);
   assert.equal(game.hub.rooms.size, 1);
   assert.equal(a.session.phase, PHASE.ROUND);
@@ -65,19 +68,33 @@ test('the public queue gathers players into one show', () => withServer({ roomOp
   b.session.leave();
 }));
 
-test('private parties: code to join, host to start', () => withServer({}, async (game) => {
+test('private parties: code to join, everyone to start', () => withServer({ roomOptions: { lobbyTicks: 10 } }, async (game) => {
   const host = join(game, { kind: ROOM.PRIVATE });
   await until(() => host.session.code);
   const guest = join(game, { kind: ROOM.PRIVATE, code: host.session.code });
   const lost = join(game, { kind: ROOM.PRIVATE, code: 'ZZZZZ' });
   await until(() => guest.session.id >= 0 && lost.kicks.length);
   assert.deepEqual(lost.kicks, ['no-room']);
-  guest.session.start();
+  await until(() => guest.session.roster.players.size === 2);
+  guest.session.setReady(true);
   await new Promise((resolve) => setTimeout(resolve, 150));
   assert.equal(guest.session.round, null);
-  host.session.start();
+  host.session.setReady(true);
   await until(() => guest.session.round);
   for (const p of [host, guest, lost]) p.session.leave();
+}));
+
+test('two real players and no bots, over sockets', () => withServer({ roomOptions: { lobbyTicks: 10 } }, async (game) => {
+  const a = join(game), b = join(game);
+  await until(() => a.session.roster.players.size === 2 && b.session.roster.players.size === 2);
+  (a.session.isHost ? a : b).session.setBots(0);
+  await until(() => a.session.roster.bots === 0 && b.session.roster.bots === 0);
+  a.session.setReady(true);
+  b.session.setReady(true);
+  await until(() => a.session.round && b.session.round);
+  assert.equal(a.session.round.ids.length, 2);
+  a.session.leave();
+  b.session.leave();
 }));
 
 test('solo is not hosted by the server', () => withServer({}, async (game) => {

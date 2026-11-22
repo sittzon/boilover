@@ -2,6 +2,7 @@
 import { PHASE, STATUS, ROOM } from '../../shared/config.js';
 import { DEFAULT_NAME } from '../../shared/looks.js';
 import { KIND } from '../../shared/levels/builder.js';
+import { isFinal, botsBeside } from '../../shared/levels/index.js';
 import { Session } from '../game/session.js';
 import { World } from '../game/world.js';
 import { STAGE } from '../game/stages.js';
@@ -86,14 +87,15 @@ export class Show {
       this.lobbyDirty = true;
       app.releasePointer();
     } else if (phase === PHASE.ROUND) {
-      const kind = session.round?.level.kind;
-      app.audio.music.play(kind === KIND.FINAL ? 'final' : kind === KIND.RACE ? 'race' : 'arena');
+      const { round } = session;
+      app.audio.music.play(round && isFinal(round.index) ? 'final' : round?.level.kind === KIND.RACE ? 'race' : 'arena');
     } else if (phase === PHASE.RESULT || (phase === PHASE.OVER && session.kind === ROOM.PRACTICE)) {
       this.showResult(snap);
     } else {
       this.showPodium(snap);
     }
-    app.platform.stayAwake(phase === PHASE.ROUND || phase === PHASE.RESULT);
+    // a lobby can be a long wait, and a sleeping phone would drop out of it
+    app.platform.stayAwake(phase === PHASE.LOBBY || phase === PHASE.ROUND || phase === PHASE.RESULT);
     if (phase === PHASE.ROUND && session.local && document.hidden) this.openMenu();   // nobody is watching
     this.refreshScreen();
   }
@@ -112,16 +114,12 @@ export class Show {
   showPodium(snap) {
     const { app, session } = this;
     const look = (id) => session.roster.players.get(id)?.look;
-    // the winner, then the last two to fall
-    const ids = [snap.winner, ...this.runnersUp()].filter((id) => look(id));
+    // the winner, then the last two out: second and third
+    const ids = [snap.winner, ...session.runnersUp(snap.winner)].filter((id) => look(id));
     app.stage.show(STAGE.PODIUM, { people: ids.map(look) });
     app.screens.fillPodium(session);
     app.audio.music.play('podium');
     app.releasePointer();
-  }
-
-  runnersUp() {
-    return this.session.outs.slice(-2).reverse();
   }
 
   onKicked(reason) {
@@ -219,8 +217,9 @@ export class Show {
         if (this.lobbyDirty) {
           this.lobbyDirty = false;
           app.screens.fillLobby(session);
-          const people = [...session.roster.players.values()].filter((p) => !p.bot && p.id !== session.id).map((p) => p.look);
-          app.stage.people = people;
+          const people = [...session.roster.players.values()].filter((p) => !p.bot);
+          app.stage.people = people.filter((p) => p.id !== session.id).map((p) => p.look);
+          app.stage.house = botsBeside(session.roster.bots, people.length);
         }
         app.screens.updateLobby(session);
       }

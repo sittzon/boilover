@@ -4,12 +4,12 @@ import { mkdirSync } from 'node:fs';
 import { join } from 'node:path';
 import { createGameServer } from '../../server/main.js';
 import { PHASE, STATUS, seconds } from '../../shared/config.js';
-import { launch, AUTOPILOT } from './browser.js';
+import { launch, AUTOPILOT, PRESS_OK } from './browser.js';
 
 const [out = 'shots', mode = 'solo', retries = '3'] = process.argv.slice(2);
 const RETRIES = Number(retries), LIMIT_MS = 16 * 60 * 1000;
 mkdirSync(out, { recursive: true });
-const game = await createGameServer({ port: 0, dev: true, log: () => {}, roomOptions: { lobbyTicks: seconds(5) } });
+const game = await createGameServer({ port: 0, dev: true, log: () => {}, roomOptions: { lobbyTicks: seconds(2) } });
 const page = await launch({ width: 1280, height: 720 });
 let ok = false;
 
@@ -34,6 +34,7 @@ try {
       roundIndex = state.index;
       tries = 0;
     }
+    if (state.phase === PHASE.LOBBY && state.screen === 'lobby') await page.evaluate(PRESS_OK);
     const key = `${state.phase}:${state.index}:${state.seed}`;
     if (key === seen) continue;
     seen = key;
@@ -54,7 +55,9 @@ try {
       await page.screenshot(join(out, `${mode}-podium.jpg`));
       console.log(`${at} podium: ${state.winner}${state.mine ? ' (the player)' : ''}`);
       await page.evaluate("document.querySelector('[data-action=\"again\"]').click(); true");
-      await page.sleep(mode === 'solo' ? 3000 : 12000);
+      await page.sleep(2000);
+      await page.evaluate(PRESS_OK);
+      await page.sleep(6000);
       const again = await page.evaluate('({ phase: BOILOVER.show.session.phase, index: BOILOVER.show.session.round?.index })');
       console.log(`play again: phase ${again.phase}, round ${again.index + 1}`);
       ok = again.phase === PHASE.ROUND && again.index === 0;

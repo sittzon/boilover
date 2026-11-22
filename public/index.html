@@ -109,7 +109,7 @@
         <button class="play-dial" data-action="play" data-default><span data-t="title.play">Play</span></button>
         <div class="play-about">
           <strong id="play-status" data-t="title.online">Online show</strong>
-          <span id="play-detail" data-t="title.seats">Open seats are filled with house kettles.</span>
+          <span id="play-detail" data-t="title.seats">You choose the bots. It starts when everyone is OK.</span>
         </div>
       </div>
       <nav class="menu" data-t-aria-label="title.menu" aria-label="Main menu">
@@ -296,9 +296,27 @@
         <strong id="lobby-code-text"></strong>
         <button data-action="share" data-t="lobby.copy">Copy invite</button>
       </div>
+      <div id="lobby-field" hidden>
+        <p class="field-size" id="lobby-summary"></p>
+        <div class="bots" id="lobby-bots" hidden>
+          <h3 data-t="lobby.bots">Bots</h3>
+          <div class="segments">
+            <button id="lobby-bots-none" data-action="bots-none" data-t="lobby.bots-none">No bots</button>
+            <button id="lobby-bots-some" data-action="bots-some" data-t="lobby.bots-some">Some</button>
+            <button id="lobby-bots-fill" data-action="bots-fill" data-t="lobby.bots-fill">Fill to 64</button>
+          </div>
+          <div class="stepper" id="lobby-some" hidden>
+            <button data-action="bots-fewer" data-t-aria-label="lobby.bots-fewer" aria-label="One bot fewer">&#8722;</button>
+            <input id="lobby-bots-count" type="range" min="1" max="63" step="1" value="7" data-t-aria-label="lobby.bots-count" aria-label="Number of bots">
+            <button data-action="bots-more" data-t-aria-label="lobby.bots-more" aria-label="One bot more">&#43;</button>
+            <strong id="lobby-bots-number"></strong>
+          </div>
+        </div>
+        <p class="note" id="lobby-chooser" hidden></p>
+      </div>
       <ul class="people" id="lobby-people"></ul>
       <div class="actions">
-        <button class="primary" data-action="start" id="lobby-start" data-default data-t="lobby.start">Start the show</button>
+        <button class="primary" data-action="ready" id="lobby-ready" data-default data-t="lobby.ready" hidden>OK, play</button>
         <button data-action="leave" data-t="lobby.leave">Leave</button>
       </div>
     </div>

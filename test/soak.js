@@ -33,6 +33,6 @@ for (let seed = 1; seed <= seeds; seed++) {
     const avg = (performance.now() - t0) / steps, where = [...falls].sort((a, b) => b[1] - a[1]).slice(0, 6);
     console.log(`s${seed} ${ROUND_INFO[index].id.padEnd(19)} n=${n} through=${round.qualified.length}/${round.target} ` +
       `end=${(round.tick / TICK_RATE).toFixed(0)}s first=${times[0] ?? '-'}s last-natural=${times.filter((x) => x < round.tick / TICK_RATE - 1).pop() ?? '-'}s ` +
-      `n@end=${times.filter((x) => x >= Math.floor(round.tick / TICK_RATE)).length} ms/tick=${avg.toFixed(2)} max=${worst.toFixed(1)} ${index > 3 ? `outs=${outs.join(',')} ` : ''}falls=${where.map((w) => w.join(':')).join(' ')}`);
+      `n@end=${times.filter((x) => x >= Math.floor(round.tick / TICK_RATE)).length} ms/tick=${avg.toFixed(2)} max=${worst.toFixed(1)} ${ROUND_INFO[index].kind === 'survival' ? `outs=${outs.join(',')} ` : ''}falls=${where.map((w) => w.join(':')).join(' ')}`);
   }
 }

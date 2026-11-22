@@ -1,9 +1,9 @@
 // A player's side of a room, without a DOM: the connection, the round it describes, prediction and interpolation.
 // The browser and the headless tests both use it.
-import { C, E, MODE, PHASE, STATUS, ROOM, TICK_MS } from '../../shared/config.js';
+import { C, E, MODE, PHASE, STATUS, ROOM, BOTS_FILL, TICK_MS } from '../../shared/config.js';
 import { buildLevel } from '../../shared/levels/index.js';
 import { Field } from '../../shared/field.js';
-import { command, readSnapshot } from '../../shared/protocol.js';
+import { command, writeReady, readSnapshot } from '../../shared/protocol.js';
 import { EventTimeline } from '../../engine/client/timeline.js';
 import { GameConnection, LocalConnection } from '../net/connection.js';
 import { SelfPlayer } from './self.js';
@@ -20,11 +20,11 @@ export class Session {
     this.id = -1;
     this.code = '';
     this.name = name;
-    this.roster = { host: -1, players: new Map() };
+    this.roster = { host: -1, bots: join.bots ?? BOTS_FILL, players: new Map() };
     this.round = null;
     this.latest = null;
     this.phase = -1;
-    this.outs = [];     // this round's, in the order they went
+    this.outs = [];     // by round, in the order they went
     this.me = new SelfPlayer();
     this.remotes = new Remotes();
     this.events = new EventTimeline({ lead: 3, max: 300 });
@@ -36,7 +36,7 @@ export class Session {
       snapshot: (r) => this.onSnapshot(readSnapshot(r)),
       event: (e) => {
         this.events.push(e);
-        if (e.type === E.OUT) this.outs.push(e.a);
+        if (e.type === E.OUT && this.round) (this.outs[this.round.index] ??= []).push(e.a);
       },
       kicked: (reason) => on.kicked?.(reason),
       status: (state, attempt) => on.status?.(state, attempt),
@@ -68,7 +68,7 @@ export class Session {
     this.me.reset();
     this.remotes.clear();
     this.events.clear();
-    this.outs.length = 0;
+    this.outs.length = msg.index;     // this round's again on a retry, and earlier ones for a small podium
     this.net.buffer.clear();
     this.latest = null;
     this.on.round?.(this.round, true);
@@ -120,9 +120,18 @@ export class Session {
     return this.phase === PHASE.ROUND && this.status === STATUS.PLAYING;
   }
 
+  // second and third: the last two out, which in a small show reaches back past the final
+  runnersUp(winner) {
+    const last = [...new Set(this.outs.flatMap((round) => round ?? []).reverse())];
+    return last.filter((id) => id !== winner).slice(0, 2);
+  }
+
   get isHost() { return this.roster.host === this.id; }
 
-  start() { this.net.send(command(C.START)); }
+  get ready() { return !!this.roster.players.get(this.id)?.ready; }
+
+  setReady(ready) { this.net.send(writeReady(ready, this.roster.bots)); }
+  setBots(bots) { this.net.send(command(C.BOTS, bots)); }
   again() { this.net.send(command(C.AGAIN)); }
   retry() { this.net.send(command(C.RETRY)); }
   skip() { this.net.send(command(C.SKIP)); }

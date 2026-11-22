@@ -3,6 +3,7 @@
 // ("software GPU"), which is far weaker than any phone's.
 import { createGameServer } from '../../server/main.js';
 import { launch, AUTOPILOT } from './browser.js';
+import { ROUND_INFO } from '../../shared/levels/index.js';
 
 const SOFTWARE = ['--use-angle=swiftshader', '--enable-unsafe-swiftshader'];
 const PROFILES = {
@@ -13,7 +14,8 @@ const PROFILES = {
   'desktop-ultra': { width: 1920, height: 1080, dpr: 2, cpu: 1, quality: 'ultra' },
   'software-gpu': { width: 640, height: 360, dpr: 1, mobile: true, cpu: 1, quality: 'auto', args: SOFTWARE },
 };
-const ROUNDS = { 'morning-rush': 0, 'hot-plates': 1, 'clockwork-crossing': 2 };
+const ROUNDS = Object.fromEntries(['morning-rush', 'clockwork-crossing', 'tempest', 'hot-plates'].map(
+  (id) => [id, ROUND_INFO.findIndex((info) => info.id === id)]));
 const WARM_MS = 9000, MEASURE_MS = 14000;
 
 const only = process.argv[2];

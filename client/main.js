@@ -2,7 +2,7 @@
 import { glContext } from '../engine/gfx/program.js';
 import { reloadForUpdate } from '../engine/client/pwa.js';
 import { PadMenu } from '../engine/input/menu.js';
-import { ROOM, PHASE, STATUS, COUNTDOWN_TICKS } from '../shared/config.js';
+import { ROOM, PHASE, STATUS, BOTS_FILL, MAX_PLAYERS, COUNTDOWN_TICKS } from '../shared/config.js';
 import { cleanLook } from '../shared/looks.js';
 import { loadModels } from './render/models.js';
 import { Renderer } from './render/renderer.js';
@@ -40,6 +40,7 @@ class App {
       onLook: (change) => this.changeLook(change),
       onSetting: (key, value) => this.changeSetting(key, value),
       onJoin: (code) => this.joinParty(code),
+      onBots: (bots) => this.chooseBots(bots),
       onClick: () => this.audio.click(),
     });
     this.pad = new PadMenu(this.input, { onBack: () => this.back() });
@@ -84,7 +85,12 @@ class App {
       help: () => this.open('help'),
       back: () => this.back(),
       shuffle: () => this.changeLook(randomLook()),
-      start: () => this.show?.session.start(),
+      ready: () => this.toggleReady(),
+      'bots-none': () => this.chooseBots(0),
+      'bots-some': () => this.chooseBots(this.settings.someBots),
+      'bots-fill': () => this.chooseBots(BOTS_FILL),
+      'bots-fewer': () => this.stepBots(-1),
+      'bots-more': () => this.stepBots(1),
       leave: () => this.toTitle(),
       rounds: () => { this.toTitle(); this.open('practice'); },
       share: () => this.shareInvite(),
@@ -188,9 +194,9 @@ class App {
     this.overlay = null;
     this.audio.init();
     if (this.input.isTouch) this.platform.enterFullscreen();
-    if (kind === ROOM.SOLO || kind === ROOM.PRACTICE) this.capturePointer();
+    if (kind === ROOM.PRACTICE) this.capturePointer();   // straight into play
     this.stage.show(STAGE.LOBBY, { look: this.settings.look });
-    this.show = new Show(this, { kind, code, round, fresh, resume, look: this.settings.look });
+    this.show = new Show(this, { kind, code, round, fresh, resume, look: this.settings.look, bots: this.settings.bots });
     this.show.connect();
     this.show.refreshScreen();
   }
@@ -209,8 +215,33 @@ class App {
     if (session.kind === ROOM.PUBLIC) this.begin({ kind: ROOM.PUBLIC, fresh: true });
     else {
       session.again();
-      if (session.local) this.capturePointer();
+      if (session.kind === ROOM.PRACTICE) this.capturePointer();
     }
+  }
+
+  toggleReady() {
+    const session = this.show?.session;
+    if (!session) return;
+    const ready = !session.ready;
+    session.setReady(ready);
+    if (ready && session.local) this.capturePointer();     // it starts at once, and the mouse needs this click
+  }
+
+  chooseBots(bots) {
+    const session = this.show?.session;
+    if (!session?.isHost) return;
+    session.setBots(bots);
+    this.settings.bots = bots;
+    if (bots && bots !== BOTS_FILL) this.settings.someBots = bots;
+    saveSettings(this.settings);
+  }
+
+  // from the slider, which is ahead of the roster while clicking
+  stepBots(by) {
+    const slider = $('lobby-bots-count');
+    slider.value = Math.min(MAX_PLAYERS - 1, Math.max(1, Number(slider.value) + by));
+    this.screens.showBotCount();
+    this.chooseBots(Number(slider.value));
   }
 
   async shareInvite() {

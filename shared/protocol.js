@@ -1,7 +1,7 @@
 // The wire: every message written and read in one file.
 import { Writer } from '../engine/wire/codec.js';
 import { TAU } from '../engine/core/math.js';
-import { C, S, VERSION, MODE } from './config.js';
+import { C, S, VERSION, MODE, BOTS_FILL } from './config.js';
 import { readBody, writeBody, createBody } from './body.js';
 
 export const NONE = 255;
@@ -11,8 +11,8 @@ const CODE = /^[A-Z0-9]{4,5}$/;
 // -- client -> server ------------------------------------------------------------------------------------------------
 
 // resume: only take back the seat the token holds, never a new one
-export function writeHello({ token = '', name = '', kind = 0, code = '', round = 0, resume = false, look }) {
-  return new Writer(96).u8(C.HELLO).u8(VERSION).str(token).str(name).u8(kind).str(code).u8(round).u8(resume ? 1 : 0)
+export function writeHello({ token = '', name = '', kind = 0, code = '', round = 0, resume = false, bots = BOTS_FILL, look }) {
+  return new Writer(96).u8(C.HELLO).u8(VERSION).str(token).str(name).u8(kind).str(code).u8(round).u8(resume ? 1 : 0).u8(bots)
     .u8(look.body).u8(look.trim).u8(look.hat).bytes();
 }
 
@@ -20,8 +20,8 @@ export function readHello(r) {
   const version = r.u8();
   if (version !== VERSION) return { version };   // an older client's hello may be laid out differently
   const token = r.str(), name = r.str(), kind = r.u8(), code = r.str().toUpperCase(), round = r.u8();
-  const resume = !!r.u8();
-  return { version, token, name, kind, code: CODE.test(code) ? code : '', badCode: !!code && !CODE.test(code), round, resume,
+  const resume = !!r.u8(), bots = r.u8();
+  return { version, token, name, kind, code: CODE.test(code) ? code : '', badCode: !!code && !CODE.test(code), round, resume, bots,
     look: { body: r.u8(), trim: r.u8(), hat: r.u8() } };
 }
 
@@ -46,6 +46,8 @@ export function readInputs(r, each) {
 }
 
 export const command = (type, arg = 0) => new Writer(3).u8(type).u8(arg).bytes();
+// bots: the setting on the screen when it was pressed, so nobody OKs one they have not seen
+export const writeReady = (ready, bots) => new Writer(3).u8(C.READY).u8(ready ? 1 : 0).u8(bots).bytes();
 
 // -- server -> client ------------------------------------------------------------------------------------------------
 
@@ -57,21 +59,21 @@ export const readWelcome = (r) => ({ id: r.u8(), tick: r.u32(), token: r.str(), 
 export const writeKick = (reason) => new Writer(64).u8(S.KICK).str(reason).bytes();
 export const writePong = (time, tick) => new Writer(17).u8(S.PONG).f64(time).f64(tick).bytes();
 
-export function writeRoster(hostId, players) {
-  const w = new Writer(2048).u8(S.ROSTER).u8(hostId).u8(players.length);
+export function writeRoster(hostId, bots, players) {
+  const w = new Writer(2048).u8(S.ROSTER).u8(hostId).u8(bots).u8(players.length);
   for (const p of players) {
-    w.u8(p.id).u8((p.bot ? 1 : 0) | (p.conn ? 2 : 0)).str(p.name).u8(p.look.body).u8(p.look.trim).u8(p.look.hat);
+    w.u8(p.id).u8((p.bot ? 1 : 0) | (p.conn ? 2 : 0) | (p.ready ? 4 : 0)).str(p.name).u8(p.look.body).u8(p.look.trim).u8(p.look.hat);
   }
   return w.bytes();
 }
 
 export function readRoster(r) {
-  const host = r.u8(), n = r.u8(), players = new Map();
+  const host = r.u8(), bots = r.u8(), n = r.u8(), players = new Map();
   for (let i = 0; i < n; i++) {
     const id = r.u8(), flags = r.u8();
-    players.set(id, { id, bot: !!(flags & 1), online: !!(flags & 2), name: r.str(), look: { body: r.u8(), trim: r.u8(), hat: r.u8() } });
+    players.set(id, { id, bot: !!(flags & 1), online: !!(flags & 2), ready: !!(flags & 4), name: r.str(), look: { body: r.u8(), trim: r.u8(), hat: r.u8() } });
   }
-  return { host, players };
+  return { host, bots, players };
 }
 
 // start: the room tick at which the level tick is 0

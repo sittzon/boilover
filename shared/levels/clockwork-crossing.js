@@ -1,4 +1,4 @@
-// Round 3. Over the works: turning cogs, rafts, lifts and one great wheel.
+// Over the works: turning cogs, rafts, lifts and one great wheel.
 import { LevelBuilder, STYLE, COL, KIND } from './builder.js';
 
 export const info = {

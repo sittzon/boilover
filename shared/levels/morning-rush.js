@@ -1,4 +1,4 @@
-// Round 1. A breakfast-service dash: whisks, plank bridges, order belts, steam vents, pistons, ladles.
+// A breakfast-service dash: whisks, plank bridges, order belts, steam vents, pistons, ladles.
 import { LevelBuilder, STYLE, COL, KIND } from './builder.js';
 
 export const info = {

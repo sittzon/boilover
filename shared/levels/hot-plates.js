@@ -1,14 +1,16 @@
-// Round 2. Soak up heat on whichever hobs are lit; get there first, hold them with your blast.
+// Soak up heat on whichever hobs are lit; get there first, hold them with your blast.
 import { LevelBuilder, STYLE, COL, KIND, around, facing } from './builder.js';
 import { mulberry32, TAU } from '../../engine/core/math.js';
 import { seconds } from '../config.js';
 
 export const info = {
   id: 'hot-plates', kind: KIND.SCORE, limit: 100,
+  fillSpawns: true,
   mood: 'noon',
 };
 
-export const HOB = { lit: 4, period: seconds(7), warn: seconds(1.5), every: 5, target: 170 };
+// target: in points of `every` ticks of heat; points travel as a byte, so at most 255
+export const HOB = { lit: 4, period: seconds(7), warn: seconds(1.5), every: 10, target: 240 };
 
 // the hobs lit during a spell: a different four each time, the same on every machine
 export function litHobs(level, spell) {
@@ -51,8 +53,9 @@ export function build(seed) {
   }
   for (const [x, z] of around(8, 12.5, TAU / 16)) L.bumper(x, 0, z, 0.6);
 
-  for (const [n, r] of [[36, 25.2], [28, 22.6]]) {
-    for (const [x, z] of around(n, r, TAU / (2 * n))) L.spawns.push([x, 1.2, z, facing(x, z)]);
+  // the first eight, for a final, stand alike to both rings of hobs
+  for (const [n, r, turn] of [[8, 25.2, TAU / 16], [28, 22.6, TAU / 56], [28, 25.2, TAU / 56]]) {
+    for (const [x, z] of around(n, r, turn)) L.spawns.push([x, 1.2, z, facing(x, z)]);
   }
   return L.build();
 }

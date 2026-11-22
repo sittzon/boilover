@@ -2,13 +2,14 @@
 import { PHASE, STATUS, TICK_RATE, PHYS, COUNTDOWN_TICKS, ROOM, E } from '../../shared/config.js';
 import { KIND } from '../../shared/levels/builder.js';
 import { HOB } from '../../shared/levels/hot-plates.js';
-import { ROUND_INFO } from '../../shared/levels/index.js';
+import { ROUND_INFO, isFinal } from '../../shared/levels/index.js';
 import { $, element, setText, setHidden } from './dom.js';
 import { t, roundText, playerName } from '../i18n/index.js';
 import { say, plain } from './text.js';
 
 const FEED_MAX = 4;
 const FEED_MS = 3500;
+const heatPercent = (score) => Math.min(100, Math.floor((score / HOB.target) * 100));
 
 export class Hud {
   constructor(isTouch) {
@@ -31,7 +32,11 @@ export class Hud {
     else say(p['card-no'], 'hud.round', { n: index + 1, total: ROUND_INFO.length });
     say(p['card-name'], `round.${level.id}.name`);
     const goal = () => roundText(level.id, 'goal');
-    if (level.kind === KIND.FINAL) say(p['card-goal'], 'hud.card-final', { goal });
+    this.final = isFinal(index);
+    const alone = round.ids.length === 1;
+    if (alone) say(p['card-goal'], 'hud.card-alone', { goal });
+    else if (this.final) say(p['card-goal'], 'hud.card-final', { goal });
+    else if (target >= round.ids.length) say(p['card-goal'], 'hud.card-open', { goal });
     else say(p['card-goal'], 'hud.card-goal', { goal, target, total: round.ids.length });
     say(p['card-tip'], `round.${level.id}.tip`);
     setHidden(p['card-skip'], kind !== ROOM.SOLO && kind !== ROOM.PRACTICE);
@@ -52,12 +57,12 @@ export class Hud {
     const mine = event.a === session.id, person = players.get(event.a);
     const name = () => (person ? playerName(person) : t('name.someone'));
     if (event.type === E.QUALIFY) {
-      if (mine) this.banner(this.level?.kind === KIND.FINAL ? 'banner.won' : 'banner.through', 'good');
+      if (mine) this.banner(this.final ? 'banner.won' : 'banner.through', 'good');
       if (mine) this.push('feed.you-through', true);
       else if ((person && !person.bot) || event.b <= 3) this.push('feed.through', false, { name });
     } else if (event.type === E.OUT) {
       if (mine) this.banner('banner.out', 'bad');
-      const survival = this.level?.kind === KIND.SURVIVAL || this.level?.kind === KIND.FINAL;
+      const survival = this.level?.kind === KIND.SURVIVAL;
       if (mine) this.push('feed.you-out', true);
       else if (survival) this.push('feed.out', false, { name });
     } else if (event.type === E.BASH && mine) {
@@ -94,9 +99,17 @@ export class Hud {
     setText(p.time, `${Math.floor(left / 60)}:${String(left % 60).padStart(2, '0')}`);
     p.time.parentElement.classList.toggle('late', inRound && left <= 10);
 
-    const standing = round.level.kind === KIND.SURVIVAL || round.level.kind === KIND.FINAL;
-    setText(p.count, `${standing ? snap.playing : snap.qualified} / ${standing ? round.ids.length : snap.target}`);
-    say(p['count-label'], standing ? 'hud.standing' : 'hud.through');
+    if (this.final && round.level.kind === KIND.SCORE) {
+      // "0 / 1 through" says nothing: show the score to beat
+      let lead = 0;
+      for (const player of snap.players.values()) lead = Math.max(lead, player.score);
+      setText(p.count, `${heatPercent(lead)}%`);
+      say(p['count-label'], 'hud.leader');
+    } else {
+      const standing = round.level.kind === KIND.SURVIVAL;
+      setText(p.count, `${standing ? snap.playing : snap.qualified} / ${standing ? round.ids.length : snap.target}`);
+      say(p['count-label'], standing ? 'hud.standing' : 'hud.through');
+    }
 
     const scoring = round.level.kind === KIND.SCORE && playing && !intro;
     setHidden(p.heat, !scoring);
@@ -105,7 +118,7 @@ export class Hud {
       if (score !== this.lastHeat) {
         this.lastHeat = score;
         p['heat-fill'].style.transform = `scaleX(${Math.min(1, score / HOB.target)})`;
-        say(p['heat-text'], 'hud.heat', { percent: Math.min(100, Math.floor((score / HOB.target) * 100)) });
+        say(p['heat-text'], 'hud.heat', { percent: heatPercent(score) });
       }
     }
 

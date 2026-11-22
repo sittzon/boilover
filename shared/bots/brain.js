@@ -159,17 +159,19 @@ export class BotBrain {
   // a rival in reach, and somewhere to land afterwards
   shove(body, tick, field, budget, others) {
     if (!others || body.charge < PHYS.chargeTicks || this.rng() > this.traits.bold * 0.12) return false;
+    let tx = 0, tz = 0, nearest = Infinity;
     for (let i = 0; i < others.length; i += 3) {
       const dx = others[i] - body.x, dy = others[i + 1] - body.y, dz = others[i + 2] - body.z, d2 = dx * dx + dz * dz;
-      if (d2 > 6 || d2 < 0.2 || Math.abs(dy) > 0.8) continue;
-      const d = Math.sqrt(d2), a = action(dx / d, dz / d, { blastAt: 0, ticks: 24, air: true });
-      const r = trial(body, a, tick, field, 70, this.id);
-      budget.left -= r.steps;
-      if (r.fell || r.stunned || !r.landed) return false;
-      this.commit(a, tick);
-      return true;
+      if (d2 > 6 || d2 < 0.2 || d2 >= nearest || Math.abs(dy) > 0.8) continue;
+      tx = dx; tz = dz; nearest = d2;
     }
-    return false;
+    if (nearest === Infinity) return false;
+    const d = Math.sqrt(nearest), a = action(tx / d, tz / d, { blastAt: 0, ticks: 24, air: true });
+    const r = trial(body, a, tick, field, 70, this.id);
+    budget.left -= r.steps;
+    if (r.fell || r.stunned || !r.landed) return false;
+    this.commit(a, tick);
+    return true;
   }
 
   isStuck(body, tick) {

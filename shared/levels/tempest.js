@@ -1,9 +1,10 @@
-// The final. A storm over the last islands: lightning takes them one at a time until one kettle is left.
+// A storm over the last islands: lightning takes them one at a time, from the edge inwards.
 import { LevelBuilder, STYLE, COL, KIND, around, facing } from './builder.js';
 import { TAU } from '../../engine/core/math.js';
 
 export const info = {
-  id: 'tempest', kind: KIND.FINAL, limit: 110,
+  id: 'tempest', kind: KIND.SURVIVAL, limit: 110,
+  fillSpawns: true,
   mood: 'storm',
 };
 

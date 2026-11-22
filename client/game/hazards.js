@@ -61,7 +61,7 @@ export class Hazards {
       const a = (s.a0 + s.a1) / 2, r = (s.r0 + s.r1) / 2;
       x = Math.cos(a) * r; z = Math.sin(a) * r;
     }
-    const [wx, wy, wz] = toWorld(p, x, s.sy, z, this.point), storm = this.level.kind === KIND.FINAL;
+    const [wx, wy, wz] = toWorld(p, x, s.sy, z, this.point), storm = this.level.mood === 'storm';
     if (storm) {
       this.bolts.push({ x: wx, y: wy, z: wz, left: BOLT_SECONDS });
       this.renderer.flash = Math.max(this.renderer.flash, 0.7);

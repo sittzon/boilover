@@ -154,8 +154,12 @@ async function party(url) {
     const code = await host.evaluate('BOILOVER.show.session.code');
     await guest.open(`${url}?party=${code}`);
     check('an invite link joins the party', await waitFor(host, 'document.querySelectorAll("#lobby-people li").length === 2'));
-    await host.evaluate("document.getElementById('lobby-start').click(); true");
-    check('the host starts for both', await waitFor(guest, `BOILOVER.show.session.phase === ${PHASE.ROUND}`));
+    await waitFor(guest, 'BOILOVER.show.session.roster.players.size === 2');
+    await host.evaluate("document.getElementById('lobby-ready').click(); true");
+    await host.sleep(4000);
+    check('the party waits for the guest', await guest.evaluate(`BOILOVER.show.session.phase === ${PHASE.LOBBY}`));
+    await guest.evaluate("document.getElementById('lobby-ready').click(); true");
+    check('both OK starts it for both', await waitFor(guest, `BOILOVER.show.session.phase === ${PHASE.ROUND}`));
     check('both see the same round', await waitFor(guest, 'BOILOVER.show.session.roster.players.size === 64'));
     const same = [await host.evaluate('BOILOVER.show.session.round.seed'), await guest.evaluate('BOILOVER.show.session.round.seed')];
     check('from the same seed', same[0] === same[1]);
@@ -183,6 +187,8 @@ async function offline() {
     await page.open(`http://localhost:${game.port}/`);
     check('the game opens offline', true);
     await page.evaluate("BOILOVER.begin({ kind: 2 }); true");
+    check('a solo lobby opens offline', await waitFor(page, "BOILOVER.screens.current === 'lobby' && !document.getElementById('lobby-ready').hidden"));
+    await page.evaluate("document.getElementById('lobby-ready').click(); true");
     check('a solo show plays offline', await waitFor(page, `BOILOVER.show.session.me.active && BOILOVER.show.session.me.body.mode === ${MODE.NORMAL}`));
   } finally {
     await page.close();

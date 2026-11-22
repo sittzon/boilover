@@ -7,6 +7,8 @@ import { createFigure, animate, startEmote, EMOTE } from '../anim/figure.js';
 
 export const STAGE = { TITLE: 'title', LOCKER: 'locker', LOBBY: 'lobby', PODIUM: 'podium' };
 const STEPS = [[0, 2.2], [-3, 1.3], [3, 0.8]];
+// a small lobby stands beside you, first on the side away from the panel
+const BESIDE = [[1.75, -0.9], [-1.75, -0.9], [2.7, -1.9], [-2.7, -1.9], [0.95, -2.6], [-0.95, -2.6]];
 
 function buildStage(podium) {
   const L = new LevelBuilder({ id: 'stage', name: '', kind: 'stage', mood: 'title' }, podium ? 11 : 7);
@@ -45,6 +47,7 @@ export class Stage {
     });
     this.hero = { figure: createFigure(0, { body: 0, trim: 3, hat: 0 }), src: idle(0, 0.5, 0, Math.PI) };
     this.winners = [];
+    this.house = 0;       // bots in the lobby's show
     this.figures = [];
     this.camera = { eye: [0, 3, 8], at: [0, 1, 0], fov: 0.72 };
   }
@@ -57,6 +60,7 @@ export class Stage {
     if (this.kind !== kind && !podium) startEmote(this.hero.figure, EMOTE.WAVE);   // says hello
     this.kind = kind;
     this.people = people;
+    this.house = 0;
     if (podium) {
       this.winners = STEPS.slice(0, Math.min(3, people.length)).map(([x, h], i) => ({
         figure: createFigure(40 + i, people[i]), src: idle(x, h, -1.5, Math.PI),
@@ -102,7 +106,8 @@ export class Stage {
   }
 
   updateCrowd(time, dt, podium, lobby) {
-    const n = lobby ? Math.min(this.extras.length, 6 + this.people.length) : this.extras.length;
+    // a lobby shows who will be in the show, as far as they fit
+    const n = lobby ? Math.min(this.extras.length, this.people.length + this.house) : this.extras.length;
     for (let i = 0; i < n; i++) {
       const { figure, src } = this.extras[i];
       if (lobby && this.people[i]) figure.look = this.people[i];
@@ -111,6 +116,7 @@ export class Stage {
         // a back row of onlookers
         const a = Math.PI * (1.08 + (0.84 * i) / Math.max(1, n - 1)), r = podium ? 8.2 + (i % 2) : 4.4 + (i % 3) * 1.4;
         src.x = Math.cos(a) * r; src.z = Math.sin(a) * r;
+        if (lobby && n <= BESIDE.length) [src.x, src.z] = BESIDE[i];
         const hop = Math.max(0, Math.sin(time * (podium ? 6 : 2.4) + i * 2.1) - (podium ? 0 : 0.8));
         src.y = 0.22 + hop * 0.5; src.grounded = hop === 0; src.vx = src.vz = 0;
         src.yaw = Math.atan2(src.x, src.z - 2);

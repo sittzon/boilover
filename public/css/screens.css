@@ -213,18 +213,43 @@ tbody th { color: var(--brass); }
 .code-row strong { font-size: 38px; letter-spacing: 0.12em; }
 
 .people {
-  display: flex;
-  flex-wrap: wrap;
-  gap: 6px 14px;
-  max-height: 30vh;
+  display: grid;
+  gap: 5px;
+  max-height: 26vh;
   margin: 12px 0 0;
   padding: 0;
   overflow: auto;
   list-style: none;
 }
 
-.people li { display: flex; align-items: center; gap: 6px; font-size: 15px; }
-.people i { width: 16px; height: 16px; border: 3px solid var(--brass); border-radius: 50%; }
+.people li { display: flex; align-items: center; gap: 6px; min-width: 0; font-size: 15px; }
+.people li span { min-width: 0; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.people em { margin-left: auto; padding-left: 8px; color: var(--mint); font-style: normal; white-space: nowrap; }
+.people li.ready em { color: var(--brass); }
+.people i { flex: none; width: 16px; height: 16px; border: 3px solid var(--brass); border-radius: 50%; }
+
+.field-size { margin-bottom: 0; color: var(--mint); font-size: 15px; }
+.bots h3 { margin-top: 12px; }
+
+.segments {
+  display: grid;
+  grid-template-columns: repeat(3, minmax(0, 1fr));
+  gap: 6px;
+}
+
+.segments button { min-height: 42px; padding: 5px 4px; font-size: 14px; line-height: 1.1; }
+.segments button.on { border-color: var(--brass-dark); background: var(--brass); }
+
+.stepper {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  margin-top: 8px;
+}
+
+.stepper button { flex: none; width: 46px; padding: 0; font-size: 22px; }
+.stepper input { flex: 1; min-width: 0; height: 40px; }
+.stepper strong { flex: none; width: 2ch; font-size: 22px; font-variant-numeric: tabular-nums; text-align: right; }
 
 .stack { display: grid; gap: 10px; }
 
@@ -322,6 +347,8 @@ tbody th { color: var(--brass); }
 
   .screen.side { place-items: end center; padding-left: calc(16px + var(--safe-l)); }
   .screen.side .panel { max-height: 56vh; }
+  #lobby .panel { max-height: 74vh; }
+  #lobby .people { max-height: 18vh; }
 }
 
 @media (max-width: 620px) {
@@ -358,6 +385,11 @@ tbody th { color: var(--brass); }
   .lids li { width: 18px; height: 18px; border-width: 3px; }
   .actions { margin-top: 10px; }
   .screen.side .panel { width: min(370px, 56vw); }
+  #lobby .people { max-height: none; }
+  .bots h3 { margin-top: 6px; }
+  .segments button,
+  .stepper button { min-height: 36px; font-size: 13px; }
+  .stepper input { height: 32px; }
   .swatches { gap: 5px; }
   .hats { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 4px; }
   .hats button { min-height: 34px; padding: 3px 2px; font-size: 11px; }

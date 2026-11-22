@@ -104,14 +104,15 @@ test('leaving frees the room at once', () => {
   assert.equal(hub.rooms.size, 0);
 });
 
-test('parties cannot take the rooms kept for public shows, and idle ones expire', () => {
+test('parties cannot take the rooms kept for public shows, and empty ones close', () => {
   const hub = hubWith({ maxRooms: 8 }), results = [];
   for (let i = 0; i < 8; i++) results.push(enter(hub, { kind: ROOM.PRIVATE }, `10.0.0.${i}`).refused);
   assert.equal(results.filter((r) => r === 'busy').length, 2);
   assert.equal(enter(hub, { kind: ROOM.PUBLIC }, '10.0.1.1').refused, null);
   const [party] = hub.rooms;
-  party.tick += seconds(21 * 60);
-  assert.ok(party.expired);
+  for (const p of party.humans) party.detach(p);
+  for (let i = 0; i < seconds(181); i++) hub.update();
+  assert.ok(!hub.rooms.has(party));
 });
 
 test('a host may step away to send the code', () => {
