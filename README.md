@@ -54,7 +54,7 @@ Smaller fields scale the targets. A show takes five to six minutes.
 ## Layout
 
 ```
-engine/    fieldkit, vendored unmodified (see ENGINE_VERSION)
+engine/    fieldkit, as a git subtree (see Engine)
 shared/    runs identically on the server, in the page and in the solo worker
   levels/    the six rounds, as code
   game/      rooms, rounds, rules, matchmaking
@@ -70,6 +70,22 @@ test/      tests, bot soak, 64-client load test
 ```
 
 The URL tree mirrors the file tree, so the client's modules also load in Node.
+
+## Engine
+
+`engine/` is a git subtree of fieldkit, with its full history. A clone of this repository has all it needs to run.
+To exchange engine changes you also need the fieldkit repository, here expected next to this one. Run these from the
+root of this repository, with everything committed:
+
+```sh
+git subtree pull --prefix=engine ../gridline-engine main    # bring engine changes into the game
+git subtree push --prefix=engine ../gridline-engine main    # send changes made in engine/ back
+```
+
+- Don't add `--squash` to a pull: this subtree was added with full history.
+- A push to a checked-out `main` needs `receive.denyCurrentBranch=updateInstead` in the fieldkit checkout and no
+  uncommitted changes there. It updates that checkout's files at once. Without that setting, push to another branch
+  name and merge it there.
 
 ## How the netcode works
 
