@@ -80,7 +80,10 @@ Six rounds, drawn afresh for every show:
 | 1-3 | Three obstacle courses, all different. An easy show opens on two of the gentle ones. | 42, 30, 20 |
 | 4 | Lazy Susan (survival: turning plates that fall, dumpling cannons), or a course if nobody falls off | 14 |
 | 5 | The Tempest (survival: lightning takes the islands), or a course if nobody falls off | 8 |
-| 6 | Hot Plates (final: first to fill the gauge on the lit hobs) | 1 |
+| 6 | The final: a fourth course, and the first over the line wins | 1 |
+
+Hot Plates (first to fill the gauge on the lit hobs) is a timed points round, so it stays out of shows; it can still
+be played from Practice.
 
 The obstacle courses:
 
@@ -176,7 +179,7 @@ frame rate. On touch devices that cannot hold 60 it settles on a steady 30.
 ## Adding a round
 
 1. Copy a module in `shared/levels/`, lay it out with the builder, give the bots a route (`L.node`) or perches.
-2. Add it to `ROUNDS` in `shared/levels/index.js`. A race joins the courses `playlist` draws from; give it a `slot`
+2. Add it to `ROUNDS` in `shared/levels/index.js`. A race joins the courses `playlist` draws from, finals included; give it a `slot`
    (where in a show it fits, for practice) and `gentle: true` if an easy show may open with it. Use `L.pick(easy,
    medium, hard)` for layout that changes with the difficulty; speeds, knocks and time scale on their own.
 3. `node test/soak.js 10 <index>` shows whether bots finish it, how long it takes and where they fall

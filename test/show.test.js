@@ -84,18 +84,19 @@ function finalRound(seed = 11) {
   return { round, outs };
 }
 
-test('a show is three courses, the two survival rounds and the Hot Plates final', () => {
+test('a show is three courses, the two survival rounds and a course for the final', () => {
   const rng = mulberry32(5), seen = new Set();
   for (let k = 0; k < 200; k++) {
     const difficulty = k % 3, show = playlist(rng, { difficulty, noFall: false }), ids = show.map((i) => ROUND_INFO[i].id);
     assert.equal(show.length, SHOW_LENGTH);
     assert.equal(new Set(show).size, SHOW_LENGTH, ids.join());
-    assert.ok(show.slice(0, 3).every((i) => ROUND_INFO[i].kind === 'race'), ids.join());
-    assert.deepEqual(ids.slice(3), ['lazy-susan', 'tempest', 'hot-plates']);
+    assert.ok([0, 1, 2, 5].every((at) => ROUND_INFO[show[at]].kind === 'race'), ids.join());
+    assert.deepEqual(ids.slice(3, 5), ['lazy-susan', 'tempest']);
     if (difficulty === DIFFICULTY.EASY) assert.ok(ROUND_INFO[show[0]].gentle && ROUND_INFO[show[1]].gentle, ids.join());
     for (const i of show) seen.add(i);
   }
-  assert.equal(seen.size, ROUND_INFO.length, 'every round gets played');
+  assert.equal(seen.size, ROUND_INFO.length - 1, 'every round but Hot Plates gets played');
+  assert.ok(!seen.has(find('hot-plates')));
   assert.ok(isFinal(5) && !isFinal(4));
   assert.equal(targetFor(4, 14), 8);
   assert.equal(targetFor(5, 8), 1);
@@ -161,4 +162,21 @@ test('a blast hits the nearest kettle, not the first in the list', () => {
   round.bash();
   assert.equal(near.body.mode, MODE.STUN);
   assert.equal(far.body.mode, MODE.NORMAL);
+});
+
+test('a course as the final: the first over the line wins, the next two by distance', () => {
+  const brain = { reset() {} }, outs = [], wins = [];
+  const players = Array.from({ length: 6 }, (_, id) => ({ id, brain }));
+  const round = new Round({ index: SHOW_LENGTH - 1, level: find('jelly-jump'), seed: 3, players,
+    emit: (type, id) => { if (type === E.OUT) outs.push(id); if (type === E.QUALIFY) wins.push(id); } });
+  assert.ok(round.final);
+  assert.equal(round.target, 1);
+  round.tick = 0;
+  round.entries.forEach((e, i) => Object.assign(e.body, { z: [-40, -90, -20, -110, -60, -10][i], y: 3, mode: MODE.NORMAL }));
+  round.entries[3].body.z = round.level.finishZ - 1;
+  const race = RULES[round.level.kind];
+  assert.ok(race.update(round));
+  race.finish(round);
+  assert.deepEqual(wins, [3]);
+  assert.deepEqual(outs.slice(-2).reverse(), [1, 4]);
 });

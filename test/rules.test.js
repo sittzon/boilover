@@ -73,8 +73,7 @@ test('with nobody falling off, a show has no survival rounds', () => {
   const rng = mulberry32(9);
   for (let k = 0; k < 100; k++) {
     const show = playlist(rng, { difficulty: k % 3, noFall: true }), kinds = show.map((i) => ROUND_INFO[i].kind);
-    assert.ok(!kinds.includes(KIND.SURVIVAL), show.join());
-    assert.equal(ROUND_INFO[show.at(-1)].id, 'hot-plates');
+    assert.ok(kinds.every((kind) => kind === KIND.RACE), show.join());
     assert.equal(new Set(show).size, show.length);
   }
 });

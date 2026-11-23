@@ -38,17 +38,17 @@ const shuffled = (list, rng) => {
   return out;
 };
 
-// The rounds of one show, by index into ROUNDS: three obstacle courses, the two survival rounds, the Hot Plates final.
-// An easy show opens on two of the gentle courses. With falling off turned off, a survival round could never end,
-// so two more courses take their places.
+// The rounds of one show, by index into ROUNDS: three obstacle courses, the two survival rounds, and a fourth course
+// for the final, where the first over the line wins. An easy show opens on two of the gentle courses. With falling off
+// turned off a survival round could never end, so two more courses take their places. Hot Plates is practice only.
 export function playlist(rng, { difficulty, noFall }) {
   let courses = shuffled(COURSES, rng);
   if (difficulty === DIFFICULTY.EASY) {
     const gentle = courses.filter((i) => ROUND_INFO[i].gentle).slice(0, 2);
     courses = [...gentle, ...courses.filter((i) => !gentle.includes(i))];
   }
-  const middle = noFall ? courses.slice(3, 5) : [find('lazy-susan'), find('tempest')];
-  return [...courses.slice(0, 3), ...middle, find('hot-plates')];
+  if (noFall) return courses.slice(0, SHOW_LENGTH);
+  return [...courses.slice(0, 3), find('lazy-susan'), find('tempest'), courses[3]];
 }
 
 // how many bots a setting comes to beside so many people
