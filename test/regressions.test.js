@@ -58,14 +58,47 @@ test('a clock that jumped back does not stop inputs', () => {
   assert.ok(me.tick < 800);
 });
 
-test('a frame cap averages out on every refresh rate', () => {
+// a manager on a stand-in renderer and GPU, with its own clock
+function manager(settings) {
+  let clock = 0;
+  const renderer = {
+    device: 'desktop', dynScale: 1, relief: 0, setPreset(p) { this.preset = p; }, setRelief(r) { this.relief = r; return true; },
+  };
+  const gl = { RENDERER: 0, getExtension: () => null, getParameter: () => 'Test GPU' };
+  const perf = new PerformanceManager({ renderer, settings: { quality: 'auto', fps: 'auto', ...settings }, gl, storage: null, now: () => clock });
+  return { perf, renderer, at: (t) => { clock = t; } };
+}
+
+test('frames pace evenly at the cap, on every refresh rate', () => {
   for (const hz of [60, 75, 90, 100, 120, 144, 165]) {
-    const manager = Object.create(PerformanceManager.prototype);
-    Object.assign(manager, { due: 0, quality: { tick() {}, cap: () => 60 } });
-    let frames = 0;
-    for (let i = 0; i < hz * 5; i++) if (manager.shouldRender(1000 + (i * 1000) / hz)) frames++;
-    assert.ok(Math.abs(frames / 5 - 60) < 1.5, `${hz} Hz gave ${frames / 5}`);
+    const { perf, at } = manager({ fps: '60' }), gaps = [];
+    let last = -1;
+    for (let i = 0; i < hz * 6; i++) {
+      const now = 1000 + (i * 1000) / hz;
+      at(now);
+      if (!perf.shouldRender(now)) continue;
+      if (i > hz * 3 && last >= 0) gaps.push(now - last);
+      last = now;
+    }
+    const rate = 1000 / (gaps.reduce((a, b) => a + b, 0) / gaps.length);
+    const even = hz / Math.ceil(hz / 62.4);     // the fastest whole divisor of the refresh at or under the cap
+    assert.ok(Math.abs(rate - even) < 1, `${hz} Hz paced at ${rate.toFixed(1)}, not ${even.toFixed(1)}`);
+    assert.ok(Math.max(...gaps) - Math.min(...gaps) < 1.5, `${hz} Hz: uneven gaps`);
   }
+});
+
+test('a fixed preset holds its resolution and effects; Automatic gives them up when frames run late', () => {
+  const fixed = manager({ quality: 'high' }), auto = manager({});
+  for (const { perf, at } of [fixed, auto]) {
+    for (let i = 0; i < 60 * 40; i++) {
+      const now = 1000 + i * (1000 / 60);
+      at(now);
+      if (perf.shouldRender(now)) perf.frameDone(i % 2 ? 0.05 : 0.0167, 30, true);   // half the frames three slots late
+    }
+  }
+  assert.equal(fixed.renderer.dynScale, 1);
+  assert.equal(fixed.renderer.relief, 0);
+  assert.ok(auto.renderer.dynScale < 1 || auto.renderer.relief > 0 || auto.perf.quality.fps < 60, auto.perf.quality.why);
 });
 
 test('names keep their marks, and stay bounded', () => {

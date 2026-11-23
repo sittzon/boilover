@@ -173,8 +173,14 @@ clients are then told to update themselves.
 | High | HDR, 4x MSAA, bloom, sharper shadows |
 | Ultra | Light shafts, 4K shadow map, longer detail and draw distance |
 
-Automatic picks a preset for the device, then moves resolution and an eight-step ladder of effects to hold the
-frame rate. On touch devices that cannot hold 60 it settles on a steady 30.
+Automatic picks a preset for the device, then fieldkit's quality governor (`engine/quality/`) holds the frame rate.
+It paces frames to an even divisor of the display's refresh, up to the cap (60, or 120 on an Ultra machine), and
+works out what holds frames back: on phones it gives up effects first, then resolution; on desktops a little
+resolution, then effects. Only when that is not enough does it drop a frame-rate tier, say 60 to 30. Every step back
+up is a trial, undone if it costs frames, and a step that rebuilds shaders or shadow maps waits until nobody is
+steering. Where a device settled is remembered (per device, preset and GPU), so the next session starts near it.
+A fixed preset keeps its resolution and effects; a fixed frame rate is never moved. With a 60 cap, a 90 Hz screen
+runs an even 45 and a 144 Hz one 48, rather than an uneven 60.
 
 ## Adding a round
 

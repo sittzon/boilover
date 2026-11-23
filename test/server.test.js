@@ -188,3 +188,31 @@ test('an out-of-date client is told', () => withServer({}, async (game) => {
   assert.equal(r.str(), 'version');
   socket.close();
 }));
+
+// every module the page loads, followed from client/main.js and the worker, is served: an engine folder new to the
+// page must be added to what the server exposes
+test('the server serves every module the page imports', async () => {
+  const { readFileSync } = await import('node:fs');
+  const { dirname, join: joinPath, relative, resolve } = await import('node:path');
+  const root = resolve(import.meta.dirname, '..'), seen = new Set(), queue = ['client/main.js', 'client/local/worker.js'];
+  while (queue.length) {
+    const file = queue.pop();
+    if (seen.has(file)) continue;
+    seen.add(file);
+    const source = readFileSync(joinPath(root, file), 'utf8');
+    for (const [, spec] of source.matchAll(/(?:from|import)\s*\(?\s*'(\.{1,2}\/[^']+\.js)'/g)) {
+      queue.push(relative(root, resolve(root, dirname(file), spec)));
+    }
+  }
+  await withServer({}, async (game) => {
+    const missing = [];
+    for (const file of seen) {
+      const res = await fetch(`http://localhost:${game.port}/${file}`);
+      await res.arrayBuffer();
+      if (res.status !== 200) missing.push(`${file}: ${res.status}`);
+    }
+    assert.deepEqual(missing, []);
+    assert.ok(seen.size > 60, `${seen.size} modules`);
+    assert.ok(seen.has('engine/quality/governor.js'));
+  });
+});

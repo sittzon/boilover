@@ -31,7 +31,8 @@ for (const [device, options] of Object.entries(DEVICES)) {
         }
         window.GOT = { error, light: light / (n * n * 3), colours: seen.size };
       };
-      BOILOVER.settings.quality = 'high';   // a fixed scale, and nothing moves the effects by itself
+      BOILOVER.changeSetting('quality', 'high');   // a fixed scale,
+      BOILOVER.perf.quality.apply = () => {};      // and nothing moves the effects by itself
       return true;
     })()`);
     const scenes = ['title', ...ROUND_INFO.map((info) => info.id)];

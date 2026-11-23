@@ -30,7 +30,10 @@ class App {
     this.input = new Controls(canvas, $('touch'));
     const { isTouch } = this.input;
     document.body.classList.toggle('touch', isTouch);
-    this.perf = new PerformanceManager({ renderer: this.renderer, settings: this.settings, gl, isTouch });
+    this.perf = new PerformanceManager({
+      renderer: this.renderer, settings: this.settings, gl,
+      safe: () => !!this.screens?.current || !this.show?.session.playing,   // nobody steering: a long frame goes unseen
+    });
     this.stage = new Stage(this.renderer);
     this.hud = new Hud(isTouch);
     this.platform = platform;

@@ -15,7 +15,7 @@ import { Hub } from '../shared/game/hub.js';
 import { hardenUpgrades, hardenConnection, trackSockets } from './hardening.js';
 
 const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
-const ENGINE_PARTS = ['core', 'wire', 'client', 'input', 'audio', 'gfx', 'assets'];
+const ENGINE_PARTS = ['core', 'wire', 'client', 'input', 'audio', 'gfx', 'quality', 'assets'];
 const STATS_HEADER = 'X-Boilover-Stats';
 const TYPES = { events: S.EVENTS, snapshot: S.SNAPSHOT, delta: S.DELTA };
 

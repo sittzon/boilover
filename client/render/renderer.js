@@ -1,4 +1,4 @@
-// The renderer: forward, instanced, WebGL2. fieldkit's AdaptiveQuality drives `dynScale` and setRelief().
+// The renderer: forward, instanced, WebGL2. fieldkit's quality governor drives `dynScale` and setRelief().
 import { deviceClass, renderSize, presetDensity } from '../../engine/gfx/device.js';
 import { effective, RELIEF_LEVELS } from './quality.js';
 import { MOODS } from './moods.js';
@@ -47,7 +47,7 @@ export class Renderer {
     this.applyQuality();
   }
 
-  // AdaptiveQuality's ladder: false past the end
+  // the governor's effect relief: false past the end
   setRelief(level) {
     if (level > RELIEF_LEVELS || level < 0) return false;
     this.relief = level;
