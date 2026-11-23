@@ -1,11 +1,11 @@
 // The engine's rendering helpers that need no GPU: frustum planes and sphere tests, the static cell index, the
-// resolution budget, and the adaptive-quality controller (driven with made-up frame times).
+// resolution budget, and the refresh snapping (the quality governor's own tests are in quality.test.js).
 import { test } from 'node:test';
 import assert from 'node:assert/strict';
 import { mat4 } from '../core/math.js';
 import { extractPlanes, sphereVisible, buildCells, cullCells } from '../gfx/cull.js';
 import { renderSize, resScale } from '../gfx/device.js';
-import { AdaptiveQuality } from '../gfx/adaptive.js';
+import { snapRefresh } from '../quality/pacer.js';
 
 // a camera at the origin looking down -Z, 90 degree fov
 function planes() {
@@ -49,27 +49,9 @@ test('resolution: a pixel budget in the display shape, named resolutions as scal
   assert.equal(resScale('0.8', 3840, 2160, 'desktop'), 0.8);
 });
 
-test('adaptive quality: pixel-bound drops the scale, effects go when that is not enough, both come back', () => {
-  let now = 0;
-  const realNow = performance.now;
-  performance.now = () => now;
-  try {
-    const r = { dynScale: 1, relief: 0, q: {}, setRelief(l) { if (l > 8) return false; this.relief = l; return true; } };
-    const aq = new AdaptiveQuality({ target: () => r, auto: () => true, fixedScale: () => 1, capSetting: () => 60 });
-    aq.reset();
-    // a frame costs a fixed part (less with each relief level) plus pixels (~ scale^2)
-    let base = 6;
-    const ms = () => Math.max(1000 / 60, base - 2 * r.relief + 18 * r.dynScale * r.dynScale);
-    const run = (secs) => { for (let t = 0; t < secs * 60; t++) { const f = ms(); now += f; aq.update(f / 1000, 2); } };
-    run(30);   // (holds 60 up to 0.79; it settles a little under and probes above now and then)
-    assert.ok(r.dynScale < 0.85 && r.dynScale > 0.65, `pixel-bound: settles just under what holds 60 (${r.dynScale.toFixed(3)})`);
-    assert.equal(r.relief, 0, 'resolution was enough');
-    base = 16; run(40);
-    assert.ok(r.relief > 0, 'at the floor and still slow: effects go');
-    assert.ok(r.dynScale >= 0.5 - 1e-9, 'never below the desktop floor');
-    base = -4; run(240);
-    assert.ok(r.dynScale > 0.95, `room again: full resolution (${r.dynScale.toFixed(3)})`);
-    assert.ok(r.relief < 2, `and the effects come back (${r.relief})`);
-    assert.equal(aq.frameTimes.length, 45);
-  } finally { performance.now = realNow; }
+test('snapRefresh: an interval snaps to the nearest common display rate within 5%', () => {
+  assert.equal(snapRefresh(8.2), 1000 / 120);
+  assert.equal(snapRefresh(16.9), 1000 / 60);
+  assert.equal(snapRefresh(12.5), 12.5, 'no common rate near: as measured');
+  assert.equal(snapRefresh(13.5), 1000 / 75, 'the nearest: 75 Hz, not 72');
 });
