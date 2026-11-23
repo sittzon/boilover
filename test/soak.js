@@ -1,4 +1,4 @@
-// Plays every round headless with 64 bots and prints how it went: node test/soak.js [seeds] [round]
+// Plays every round headless with the field it has in a show: node test/soak.js [seeds] [round]; DIFFICULTY=0..2 (2)
 import { Round } from '../shared/game/round.js';
 import { BotBrain, ThinkBudget } from '../shared/bots/brain.js';
 import { THROUGH, ROUND_INFO } from '../shared/levels/index.js';
@@ -9,11 +9,11 @@ const seeds = Number(process.argv[2] || 3), only = process.argv[3];
 for (let seed = 1; seed <= seeds; seed++) {
   for (let index = 0; index < ROUND_INFO.length; index++) {
     if (only !== undefined && Number(only) !== index) continue;
-    const n = index ? THROUGH[index - 1] : 64;
+    const { slot } = ROUND_INFO[index], n = slot ? THROUGH[slot - 1] : 64;
     const players = Array.from({ length: n }, (_, id) => ({ id, brain: new BotBrain(id, seed * 7919 + index) }));
     const times = [], outs = [];
     const round = new Round({
-      index, seed: seed * 1000 + index, players, budget: new ThinkBudget(),
+      index: slot, level: index, rules: { difficulty: Number(process.env.DIFFICULTY ?? 2) }, seed: seed * 1000 + index, players, budget: new ThinkBudget(),
       emit: (type) => { if (type === 2) outs.push(Math.round(round.tick / TICK_RATE)); if (type === 1 && round && round.tick >= 0) times.push(Math.round(round.tick / TICK_RATE)); },
     });
     const falls = new Map(), was = new Map();

@@ -2,7 +2,7 @@
 import { PHASE, STATUS, TICK_RATE, PHYS, COUNTDOWN_TICKS, ROOM, E } from '../../shared/config.js';
 import { KIND } from '../../shared/levels/builder.js';
 import { HOB } from '../../shared/levels/hot-plates.js';
-import { ROUND_INFO, isFinal } from '../../shared/levels/index.js';
+import { SHOW_LENGTH, isFinal } from '../../shared/levels/index.js';
 import { $, element, setText, setHidden } from './dom.js';
 import { t, roundText, playerName } from '../i18n/index.js';
 import { say, plain } from './text.js';
@@ -29,7 +29,7 @@ export class Hud {
     say(p.name, `round.${level.id}.name`);
     say(p.goal, `round.${level.id}.goal`);
     if (kind === ROOM.PRACTICE) say(p['card-no'], 'hud.practice');
-    else say(p['card-no'], 'hud.round', { n: index + 1, total: ROUND_INFO.length });
+    else say(p['card-no'], 'hud.round', { n: index + 1, total: SHOW_LENGTH });
     say(p['card-name'], `round.${level.id}.name`);
     const goal = () => roundText(level.id, 'goal');
     this.final = isFinal(index);

@@ -69,6 +69,17 @@ export function roundedCylinder(around, seg) {
   return finish(verts, idx, stretched(verts));
 }
 
+// A ball: every vertex sits on the centre and is all bevel, so drawn with a bevel of its radius it is a sphere.
+export function ball(around, rings) {
+  const verts = [], idx = [];
+  for (let j = 0; j <= rings; j++) {
+    const t = -TAU / 4 + (j / rings) * (TAU / 2), r = Math.cos(t), y = Math.sin(t);
+    for (let i = 0; i < around; i++) verts.push(0, 0, 0, Math.cos((i / around) * TAU) * r, y, Math.sin((i / around) * TAU) * r);
+  }
+  grid(idx, rings + 1, around, 0, true);
+  return finish(verts, idx, (i) => [verts[i * 6 + 3], verts[i * 6 + 4], verts[i * 6 + 5]]);
+}
+
 // A ring sector spanning `span` round +x, at its real size (drawn with a bevel of 0 and extents of 1).
 export function ringSector(r0, r1, hy, span) {
   const b = Math.min(0.12, hy * 0.5), k = Math.SQRT1_2;

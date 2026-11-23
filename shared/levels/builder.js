@@ -2,6 +2,7 @@
 // Coordinates: x right, y up, courses run toward -z. `top` arguments are the height of the walkable surface.
 import { SHAPE } from '../shapes.js';
 import { TAU, lerp, mulberry32 } from '../../engine/core/math.js';
+import { TUNING, cleanRules } from './difficulty.js';
 
 export const STYLE = {
   TILE: 0, COPPER: 1, STRIPE: 2, BELT: 3, HOB: 4, WOOD: 5, GLAZE: 6, ENAMEL: 7, COG: 8, FINISH: 9, BRASS: 10, RUBBER: 11,
@@ -14,9 +15,12 @@ export const COL = {
 export const KIND = { RACE: 'race', SCORE: 'score', SURVIVAL: 'survival' };
 
 export class LevelBuilder {
-  constructor(info, seed) {
+  // rules: { difficulty, noFall }, the host's choice for the show
+  constructor(info, seed, rules) {
     this.info = info;
     this.seed = seed;
+    this.rules = cleanRules(rules);
+    this.difficulty = this.rules.difficulty;
     this.rng = mulberry32(seed ^ 0x5bd1e995);
     this.solids = [];
     this.props = [];
@@ -26,6 +30,9 @@ export class LevelBuilder {
     this.burners = [];
     this.finishZ = -Infinity;
   }
+
+  // one of three by difficulty: easy, medium, hard
+  pick(easy, medium = easy, hard = medium) { return [easy, medium, hard][this.difficulty]; }
 
   sign() { return this.rng() < 0.5 ? -1 : 1; }
   vary(v, by = 0.12) { return v * (1 - by + this.rng() * 2 * by); }
@@ -99,6 +106,16 @@ export class LevelBuilder {
     }
   }
 
+  // a ramp with kerbs that climb or fall with it; rail: how far they stand above the ramp
+  hill(x, w, z0, y0, z1, y1, o = {}) {
+    const { rail = 0.7, ...rest } = o;
+    const ramp = this.ramp(x, w, z0, y0, z1, y1, rest);
+    for (const s of [-1, 1]) {
+      this.ramp(x + s * (w / 2 + 0.2), 0.5, z0, y0 + rail, z1, y1 + rail, { h: rail + 0.6, style: STYLE.BRASS, col: COL.brass });
+    }
+    return ramp;
+  }
+
   // a rotating bar you jump
   sweeper(x, top, z, { arm = 5, speed = 1.5, phase = 0, double = false, height = 0.72, col = COL.red } = {}) {
     const half = double ? arm : arm / 2;
@@ -169,9 +186,32 @@ export class LevelBuilder {
       return route[route.length - 1].y - 8;
     };
     if (!this.checkpoints.length) this.checkpoints.push({ z: Infinity, spots: this.spawns.map((s) => s.slice(0, 3)), yaw: 0 });
-    const { seed, solids, props, checkpoints, spawns, burners, finishZ } = this;
-    return { ...info, seed, solids, props, checkpoints, route, spawns, burners, finishZ, respawns, killY };
+    const { seed, solids, props, checkpoints, spawns, burners, finishZ, difficulty, rules } = this;
+    const tune = TUNING[difficulty];
+    const seen = new Set();   // a motion two solids share is slowed once
+    for (const s of solids) {
+      if (s.hit) s.hit *= s.bumper ? Math.sqrt(tune.hit) : tune.hit;
+      if (s.move && !seen.has(s.move)) { seen.add(s.move); slowDown(s.move, tune); }
+    }
+    for (const p of props) if (p.spin) p.spin *= tune.pace;
+    return {
+      ...info, limit: info.limit && Math.round(info.limit * tune.time), seed, solids, props, checkpoints, route, spawns, burners, finishZ,
+      respawns, killY, difficulty, noFall: rules.noFall && respawns,
+    };
   }
+}
+
+// The easier the show, the slower everything moves and the softer it knocks. Every motion is scaled alike, so
+// parts timed against each other stay in step. When things fall stays as it is: that is a survival round's clock.
+function slowDown(m, { pace }) {
+  if (pace === 1) return;
+  if (m.spin) {
+    m.spin = { ...m.spin, speed: m.spin.speed * pace };
+    if (m.spin.accel) m.spin.accel *= pace * pace;
+  }
+  if (m.swing) m.swing = { ...m.swing, period: m.swing.period / pace };
+  if (m.slide) m.slide = { ...m.slide, period: m.slide.period / pace };
+  if (m.shot) m.shot = { ...m.shot, period: m.shot.period / pace, flight: m.shot.flight / pace };
 }
 
 // n evenly spaced places round a circle: [x, z, angle]

@@ -251,6 +251,38 @@ tbody th { color: var(--brass); }
 .stepper input { flex: 1; min-width: 0; height: 40px; }
 .stepper strong { flex: none; width: 2ch; font-size: 22px; font-variant-numeric: tabular-nums; text-align: right; }
 
+/* an on/off switch drawn in front of its label */
+.toggle {
+  display: grid;
+  grid-template-columns: auto 1fr;
+  column-gap: 10px;
+  align-items: center;
+  width: 100%;
+  margin-top: 10px;
+  padding: 7px 12px;
+  border-radius: 18px;
+  text-align: left;
+}
+
+.toggle::before {
+  content: '';
+  grid-row: 1 / span 2;
+  width: 44px;
+  height: 26px;
+  border: 3px solid var(--enamel-deep);
+  border-radius: 13px;
+  background: radial-gradient(circle at 10px 50%, var(--porcelain) 6px, transparent 7px), var(--enamel);
+  transition: background-color 0.15s;
+}
+
+.toggle[aria-checked='true'] { border-color: var(--brass-dark); }
+.toggle[aria-checked='true']::before {
+  background: radial-gradient(circle at calc(100% - 10px) 50%, var(--porcelain) 6px, transparent 7px), var(--copper);
+}
+
+.toggle span { font-size: 15px; line-height: 1.15; }
+.toggle small { font-size: 12px; font-weight: 600; line-height: 1.2; opacity: 0.8; }
+
 .stack { display: grid; gap: 10px; }
 
 .emotes {
@@ -389,6 +421,8 @@ tbody th { color: var(--brass); }
   .bots h3 { margin-top: 6px; }
   .segments button,
   .stepper button { min-height: 36px; font-size: 13px; }
+  .toggle { margin-top: 6px; padding: 4px 10px; }
+  .toggle small { display: none; }
   .stepper input { height: 32px; }
   .swatches { gap: 5px; }
   .hats { grid-template-columns: repeat(4, minmax(0, 1fr)); gap: 4px; }

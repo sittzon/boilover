@@ -1,18 +1,55 @@
-// The show, in running order. Adding a round is a module here and a line in this list.
+// Every round there is. A show plays six of them, drawn afresh each time (see playlist); adding a round is a module
+// here and a line in this list.
 import { MAX_PLAYERS, BOTS_FILL } from '../config.js';
+import { KIND } from './builder.js';
+import { DIFFICULTY } from './difficulty.js';
 import * as morningRush from './morning-rush.js';
 import * as clockworkCrossing from './clockwork-crossing.js';
 import * as spillway from './spillway.js';
+import * as jellyJump from './jelly-jump.js';
+import * as biscuitBridges from './biscuit-bridges.js';
+import * as teacupTwirl from './teacup-twirl.js';
+import * as waffleTower from './waffle-tower.js';
+import * as toasterHop from './toaster-hop.js';
+import * as bubbleWash from './bubble-wash.js';
 import * as lazySusan from './lazy-susan.js';
 import * as tempest from './tempest.js';
 import * as hotPlates from './hot-plates.js';
 
-export const ROUNDS = [morningRush, clockworkCrossing, spillway, lazySusan, tempest, hotPlates];
+export const ROUNDS = [
+  morningRush, clockworkCrossing, spillway, jellyJump, biscuitBridges, teacupTwirl, waffleTower, toasterHop, bubbleWash,
+  lazySusan, tempest, hotPlates,
+];
 export const ROUND_INFO = ROUNDS.map((r) => r.info);
-// the final is whichever round runs last, whatever its kind
-export const isFinal = (index) => index === ROUNDS.length - 1;
-// how many of a full house of 64 are through after each round
+// how many of a full house of 64 are through after each round of a show
 export const THROUGH = [42, 30, 20, 14, 8, 1];
+export const SHOW_LENGTH = THROUGH.length;
+// the final is whichever round runs last in a show, whatever its kind
+export const isFinal = (index) => index === SHOW_LENGTH - 1;
+
+const find = (id) => ROUND_INFO.findIndex((info) => info.id === id);
+const COURSES = ROUND_INFO.flatMap((info, i) => (info.kind === KIND.RACE ? [i] : []));
+const shuffled = (list, rng) => {
+  const out = list.slice();
+  for (let i = out.length - 1; i > 0; i--) {
+    const j = Math.floor(rng() * (i + 1));
+    [out[i], out[j]] = [out[j], out[i]];
+  }
+  return out;
+};
+
+// The rounds of one show, by index into ROUNDS: three obstacle courses, the two survival rounds, the Hot Plates final.
+// An easy show opens on two of the gentle courses. With falling off turned off, a survival round could never end,
+// so two more courses take their places.
+export function playlist(rng, { difficulty, noFall }) {
+  let courses = shuffled(COURSES, rng);
+  if (difficulty === DIFFICULTY.EASY) {
+    const gentle = courses.filter((i) => ROUND_INFO[i].gentle).slice(0, 2);
+    courses = [...gentle, ...courses.filter((i) => !gentle.includes(i))];
+  }
+  const middle = noFall ? courses.slice(3, 5) : [find('lazy-susan'), find('tempest')];
+  return [...courses.slice(0, 3), ...middle, find('hot-plates')];
+}
 
 // how many bots a setting comes to beside so many people
 export function botsBeside(bots, people) {
@@ -20,6 +57,7 @@ export function botsBeside(bots, people) {
   return bots === BOTS_FILL ? seats : Math.min(bots, seats);
 }
 
-export function buildLevel(index, seed) {
-  return ROUNDS[index].build(seed >>> 0);
+// level: an index into ROUNDS; rules: { difficulty, noFall }
+export function buildLevel(level, seed, rules) {
+  return ROUNDS[level].build(seed >>> 0, rules);
 }

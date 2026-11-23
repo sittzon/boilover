@@ -4,6 +4,7 @@ import { cleanName, cleanLook } from '../looks.js';
 import { readHello, readInputs, writeKick, writePong } from '../protocol.js';
 import { Reader } from '../../engine/wire/codec.js';
 import { Room } from './room.js';
+import { unpackRules } from '../levels/difficulty.js';
 import { randomCode } from './random.js';
 
 const HELLO_WITHIN = seconds(10);
@@ -56,8 +57,9 @@ class Peer {
       }
       case C.ACK: p.session.ack(r.u32()); break;
       case C.PING: this.conn.send(writePong(r.f64(), room.tick)); break;
-      case C.READY: room.requestReady(p, !!r.u8(), r.u8()); break;
+      case C.READY: room.requestReady(p, !!r.u8(), r.u8(), unpackRules(r.u8())); break;
       case C.BOTS: room.requestBots(p, r.u8()); break;
+      case C.RULES: room.requestRules(p, unpackRules(r.u8())); break;
       case C.AGAIN: room.requestAgain(p); break;
       case C.RETRY: room.requestRetry(p); break;
       case C.SKIP: room.requestSkip(p); break;
@@ -129,7 +131,7 @@ export class Hub {
         const opened = [...this.rooms].filter((x) => x.openedBy === peer.address).length;
         if (opened >= ROOMS_PER_ADDRESS) return refuse('busy');
       }
-      room = new Room({ kind: hello.kind, code, round: hello.round, bots: hello.bots, createSession: this.createSession, ...this.roomOptions });
+      room = new Room({ kind: hello.kind, code, round: hello.round, bots: hello.bots, rules: hello.rules, createSession: this.createSession, ...this.roomOptions });
       room.openedBy = peer.address;
       this.rooms.add(room);
     }

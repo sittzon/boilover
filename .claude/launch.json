@@ -4,8 +4,20 @@
     {
       "name": "boilover",
       "runtimeExecutable": "node",
-      "runtimeArgs": ["server/main.js"],
+      "runtimeArgs": [
+        "server/main.js"
+      ],
       "port": 8080
+    },
+    {
+      "name": "boilover-8083",
+      "runtimeExecutable": "env",
+      "runtimeArgs": [
+        "PORT=8083",
+        "node",
+        "server/main.js"
+      ],
+      "port": 8083
     }
   ]
 }

@@ -3,7 +3,8 @@
 import { C, E, MODE, PHASE, STATUS, ROOM, BOTS_FILL, TICK_MS } from '../../shared/config.js';
 import { buildLevel } from '../../shared/levels/index.js';
 import { Field } from '../../shared/field.js';
-import { command, writeReady, readSnapshot } from '../../shared/protocol.js';
+import { command, writeReady, writeRules, readSnapshot } from '../../shared/protocol.js';
+import { DEFAULT_RULES, cleanRules } from '../../shared/levels/difficulty.js';
 import { EventTimeline } from '../../engine/client/timeline.js';
 import { GameConnection, LocalConnection } from '../net/connection.js';
 import { SelfPlayer } from './self.js';
@@ -20,7 +21,7 @@ export class Session {
     this.id = -1;
     this.code = '';
     this.name = name;
-    this.roster = { host: -1, bots: join.bots ?? BOTS_FILL, players: new Map() };
+    this.roster = { host: -1, bots: join.bots ?? BOTS_FILL, rules: cleanRules(join.rules ?? DEFAULT_RULES), players: new Map() };
     this.round = null;
     this.latest = null;
     this.phase = -1;
@@ -58,12 +59,12 @@ export class Session {
 
   onRound(msg) {
     const r = this.round;
-    if (r && r.index === msg.index && r.seed === msg.seed) {   // the same round, its clock moved
+    if (r && r.index === msg.index && r.level === msg.level && r.seed === msg.seed) {   // the same round, its clock moved
       r.start = msg.start;
       this.on.round?.(r, false);
       return;
     }
-    const level = buildLevel(msg.index, msg.seed);
+    const level = buildLevel(msg.level, msg.seed, msg.rules);
     this.round = { ...msg, level, field: new Field(level) };
     this.me.reset();
     this.remotes.clear();
@@ -130,7 +131,8 @@ export class Session {
 
   get ready() { return !!this.roster.players.get(this.id)?.ready; }
 
-  setReady(ready) { this.net.send(writeReady(ready, this.roster.bots)); }
+  setReady(ready) { this.net.send(writeReady(ready, this.roster.bots, this.roster.rules)); }
+  setRules(rules) { this.net.send(writeRules(rules)); }
   setBots(bots) { this.net.send(command(C.BOTS, bots)); }
   again() { this.net.send(command(C.AGAIN)); }
   retry() { this.net.send(command(C.RETRY)); }

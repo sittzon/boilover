@@ -2,12 +2,12 @@
 import { LevelBuilder, STYLE, COL, KIND } from './builder.js';
 
 export const info = {
-  id: 'morning-rush', kind: KIND.RACE, limit: 120,
+  id: 'morning-rush', kind: KIND.RACE, limit: 120, slot: 0,
   mood: 'dawn',
 };
 
-export function build(seed) {
-  const L = new LevelBuilder(info, seed);
+export function build(seed, rules) {
+  const L = new LevelBuilder(info, seed, rules);
 
   L.deck(15, -12, 30, { col: COL.porcelain, col2: COL.mint });
   L.rails(15, -12, 30);

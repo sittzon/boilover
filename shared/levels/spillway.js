@@ -3,12 +3,12 @@ import { LevelBuilder, STYLE, COL, KIND } from './builder.js';
 import { lerp } from '../../engine/core/math.js';
 
 export const info = {
-  id: 'spillway', kind: KIND.RACE, limit: 100,
+  id: 'spillway', kind: KIND.RACE, limit: 100, slot: 2,
   mood: 'amber',
 };
 
-export function build(seed) {
-  const L = new LevelBuilder(info, seed);
+export function build(seed, rules) {
+  const L = new LevelBuilder(info, seed, rules);
   const glaze = { slip: true, style: STYLE.GLAZE };
 
   L.deck(15, -12, 30, { top: 40, col: COL.cream, col2: COL.straw });

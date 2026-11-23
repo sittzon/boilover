@@ -5,7 +5,7 @@ import { DT } from '../../shared/config.js';
 import { STYLE, KIND } from '../../shared/levels/builder.js';
 import { HOB, litHobs, spellAt } from '../../shared/levels/hot-plates.js';
 import { sphereVisible } from '../../engine/gfx/cull.js';
-import { roundedBox, roundedCylinder, ringSector } from './geometry.js';
+import { roundedBox, roundedCylinder, ringSector, ball } from './geometry.js';
 import { staticMesh, Batch, linear } from './gl.js';
 
 const FLOATS = 6;   // vec4s per instance
@@ -25,7 +25,7 @@ export class DeckSet {
       return this.batches.get(key);
     };
     for (const s of level.solids) {
-      if (s.hidden || s.shape === SHAPE.BALL) continue;
+      if (s.hidden) continue;
       const item = { s, colA: linear(s.col), colB: linear(s.col2), pose: new Float64Array(12), radius: reach(s), turn: null };
       if (s.shape === SHAPE.BOX) {
         item.batch = batch('box', () => roundedBox(2));
@@ -33,6 +33,9 @@ export class DeckSet {
       } else if (s.shape === SHAPE.CYL) {
         item.batch = batch('cylinder', () => roundedCylinder(48, 3));
         item.size = [s.sx, s.sy, s.sx, Math.min(0.2, s.sx * 0.8, s.sy * 0.8)];
+      } else if (s.shape === SHAPE.BALL) {
+        item.batch = batch('ball', () => ball(32, 16));
+        item.size = [s.sx, s.sx, s.sx, s.sx];
       } else {
         const span = s.a1 - s.a0, mid = (s.a0 + s.a1) / 2;
         item.batch = batch(`ring:${s.r0},${s.r1},${s.sy},${span.toFixed(4)}`, () => ringSector(s.r0, s.r1, s.sy, span));

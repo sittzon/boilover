@@ -5,6 +5,7 @@ import { KIND } from '../levels/builder.js';
 import { mulberry32 } from '../../engine/core/math.js';
 import { action, inputAt, trial } from './actions.js';
 import { createGoal } from './goals.js';
+import { TUNING, DIFFICULTY } from '../levels/difficulty.js';
 
 const STAND = action(0, 0);
 const turn = (x, z, a) => [x * Math.cos(a) - z * Math.sin(a), x * Math.sin(a) + z * Math.cos(a)];
@@ -20,16 +21,20 @@ export class BotBrain {
     this.id = id;
     this.rng = mulberry32((seed ^ Math.imul(id + 1, 0x9e3779b1)) >>> 0);
     const r = this.rng;
-    this.traits = {
+    this.base = {
       skill: 0.25 + 0.75 * r(), pace: 0.86 + 0.14 * r(), lane: r() * 2 - 1, lean: r() * 2 - 1,
       bold: r(), react: 6 + Math.floor(r() * 7),
     };
+    this.traits = this.base;
     this.input = { mx: 0, mz: 0, buttons: 0 };
     this.target = { x: 0, y: 0, z: 0, hold: false };
     this.reset(null);
   }
 
+  // an easier show plays its bots slower, clumsier and later to react, so a child can beat them
   reset(level) {
+    const { pace, skill, bold, react } = TUNING[level?.difficulty ?? DIFFICULTY.HARD].bot, b = this.base;
+    this.traits = { ...b, pace: b.pace * pace, skill: b.skill * skill, bold: b.bold * bold, react: b.react + react };
     this.goal = level && createGoal(level, this.traits, this.rng);
     this.level = level;
     this.action = STAND;

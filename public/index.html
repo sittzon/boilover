@@ -109,7 +109,7 @@
         <button class="play-dial" data-action="play" data-default><span data-t="title.play">Play</span></button>
         <div class="play-about">
           <strong id="play-status" data-t="title.online">Online show</strong>
-          <span id="play-detail" data-t="title.seats">You choose the bots. It starts when everyone is OK.</span>
+          <span id="play-detail" data-t="title.seats">You choose the bots and how hard. It starts when everyone is OK.</span>
         </div>
       </div>
       <nav class="menu" data-t-aria-label="title.menu" aria-label="Main menu">
@@ -312,6 +312,19 @@
             <strong id="lobby-bots-number"></strong>
           </div>
         </div>
+        <div class="bots" id="lobby-rules" hidden>
+          <h3 data-t="lobby.difficulty">How hard</h3>
+          <div class="segments">
+            <button id="lobby-level-0" data-action="difficulty" data-level="0" data-t="lobby.easy">Easy</button>
+            <button id="lobby-level-1" data-action="difficulty" data-level="1" data-t="lobby.medium">Medium</button>
+            <button id="lobby-level-2" data-action="difficulty" data-level="2" data-t="lobby.hard">Hard</button>
+          </div>
+          <button class="toggle" id="lobby-no-fall" data-action="no-fall" role="switch" aria-checked="false">
+            <span data-t="lobby.no-fall">Nobody falls off</span>
+            <small data-t="lobby.no-fall-detail">Slip off an edge and you pop straight back. The survival rounds sit out.</small>
+          </button>
+        </div>
+        <p class="note" id="lobby-rules-summary"></p>
         <p class="note" id="lobby-chooser" hidden></p>
       </div>
       <ul class="people" id="lobby-people"></ul>

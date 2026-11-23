@@ -1,13 +1,16 @@
 import test from 'node:test';
 import assert from 'node:assert/strict';
 import { ROOM, PHASE, STATUS, RESULT_TICKS, E, MODE, PHYS } from '../shared/config.js';
-import { THROUGH, ROUND_INFO, isFinal } from '../shared/levels/index.js';
+import { THROUGH, ROUND_INFO, SHOW_LENGTH, isFinal, playlist } from '../shared/levels/index.js';
+import { DIFFICULTY } from '../shared/levels/difficulty.js';
+import { mulberry32 } from '../engine/core/math.js';
 import { HOB, litHobs } from '../shared/levels/hot-plates.js';
 import { Round, targetFor } from '../shared/game/round.js';
 import { RULES } from '../shared/game/rules.js';
 import { createRoom, fakeConnection } from './helpers.js';
 
 const LOOK = { body: 1, trim: 2, hat: 3 };
+const find = (id) => ROUND_INFO.findIndex((info) => info.id === id);
 
 test('a whole show: 64 start, every round cuts the field, one wins', () => {
   const room = createRoom(ROOM.PRIVATE);
@@ -39,7 +42,7 @@ test('targets scale to any field', () => {
 test('solo waits for a choice after a loss, and retry brings the same field back', () => {
   const room = createRoom(ROOM.SOLO);
   const me = room.join(fakeConnection(), 'Me', LOOK);   // connected, never touches the controls
-  room.requestReady(me, true, room.bots);
+  room.requestReady(me, true, room.bots, room.rules);
   room.update();
   for (let t = 0; t < 60 * 180 && room.phase === PHASE.ROUND; t++) room.update();
   assert.equal(room.round.byId.get(me.id).status, STATUS.OUT);
@@ -54,7 +57,7 @@ test('solo waits for a choice after a loss, and retry brings the same field back
 test('watching on moves the show along', () => {
   const room = createRoom(ROOM.SOLO);
   const me = room.join(fakeConnection(), 'Me', LOOK);
-  room.requestReady(me, true, room.bots);
+  room.requestReady(me, true, room.bots, room.rules);
   room.update();
   for (let t = 0; t < 60 * 180 && room.phase === PHASE.ROUND; t++) room.update();
   room.requestSkip(me);
@@ -64,7 +67,9 @@ test('watching on moves the show along', () => {
 });
 
 test('practice has the field that round has in a show', () => {
-  for (const [round, size] of [[0, 64], [1, THROUGH[0]], [5, THROUGH[4]]]) {
+  const cases = [['morning-rush', 64], ['clockwork-crossing', THROUGH[0]], ['hot-plates', THROUGH[4]], ['toaster-hop', THROUGH[1]]];
+  for (const [id, size] of cases) {
+    const round = find(id);
     const room = createRoom(ROOM.PRACTICE, { round });
     room.join(fakeConnection(), 'Me', LOOK);
     assert.equal(room.round.entries.length, size);
@@ -74,14 +79,23 @@ test('practice has the field that round has in a show', () => {
 function finalRound(seed = 11) {
   const brain = { reset() {} }, outs = [];
   const players = Array.from({ length: 8 }, (_, id) => ({ id, brain }));
-  const round = new Round({ index: ROUND_INFO.length - 1, seed, players, emit: (type, id) => type === E.OUT && outs.push(id) });
+  const round = new Round({ index: SHOW_LENGTH - 1, level: find('hot-plates'), seed, players, emit: (type, id) => type === E.OUT && outs.push(id) });
   round.tick = 0;
   return { round, outs };
 }
 
-test('the running order ends on Hot Plates', () => {
-  assert.deepEqual(ROUND_INFO.map((info) => info.id),
-    ['morning-rush', 'clockwork-crossing', 'spillway', 'lazy-susan', 'tempest', 'hot-plates']);
+test('a show is three courses, the two survival rounds and the Hot Plates final', () => {
+  const rng = mulberry32(5), seen = new Set();
+  for (let k = 0; k < 200; k++) {
+    const difficulty = k % 3, show = playlist(rng, { difficulty, noFall: false }), ids = show.map((i) => ROUND_INFO[i].id);
+    assert.equal(show.length, SHOW_LENGTH);
+    assert.equal(new Set(show).size, SHOW_LENGTH, ids.join());
+    assert.ok(show.slice(0, 3).every((i) => ROUND_INFO[i].kind === 'race'), ids.join());
+    assert.deepEqual(ids.slice(3), ['lazy-susan', 'tempest', 'hot-plates']);
+    if (difficulty === DIFFICULTY.EASY) assert.ok(ROUND_INFO[show[0]].gentle && ROUND_INFO[show[1]].gentle, ids.join());
+    for (const i of show) seen.add(i);
+  }
+  assert.equal(seen.size, ROUND_INFO.length, 'every round gets played');
   assert.ok(isFinal(5) && !isFinal(4));
   assert.equal(targetFor(4, 14), 8);
   assert.equal(targetFor(5, 8), 1);
@@ -127,7 +141,7 @@ test('falling in the same tick is not ranked by the list', () => {
   const kept = new Set();
   for (let seed = 1; seed <= 24; seed++) {
     const players = Array.from({ length: 14 }, (_, id) => ({ id, brain: { reset() {} } }));
-    const round = new Round({ index: 4, seed, players, emit() {} }), survival = RULES[round.level.kind];
+    const round = new Round({ index: 4, level: find('tempest'), seed, players, emit() {} }), survival = RULES[round.level.kind];
     for (const e of round.entries) e.body.mode = MODE.RESPAWN;
     assert.ok(survival.update(round));
     survival.finish(round);

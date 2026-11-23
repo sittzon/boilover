@@ -4,7 +4,7 @@ import { mulberry32, TAU } from '../../engine/core/math.js';
 import { seconds } from '../config.js';
 
 export const info = {
-  id: 'hot-plates', kind: KIND.SCORE, limit: 100,
+  id: 'hot-plates', kind: KIND.SCORE, limit: 100, slot: 5,
   fillSpawns: true,
   mood: 'noon',
 };
@@ -24,8 +24,8 @@ export function litHobs(level, spell) {
 }
 export const spellAt = (tick) => Math.max(0, Math.floor(tick / HOB.period));
 
-export function build(seed) {
-  const L = new LevelBuilder(info, seed);
+export function build(seed, rules) {
+  const L = new LevelBuilder(info, seed, rules);
 
   for (let i = 0; i < 8; i++) {
     L.ring(0, 0, 0, 10, 27, (i / 8) * TAU, ((i + 1) / 8) * TAU, {

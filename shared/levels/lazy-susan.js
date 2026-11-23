@@ -3,7 +3,7 @@ import { LevelBuilder, STYLE, COL, KIND, around, facing } from './builder.js';
 import { TAU } from '../../engine/core/math.js';
 
 export const info = {
-  id: 'lazy-susan', kind: KIND.SURVIVAL, limit: 80,
+  id: 'lazy-susan', kind: KIND.SURVIVAL, limit: 80, slot: 3,
   mood: 'noon',
 };
 
@@ -13,8 +13,8 @@ const RINGS = [
   { r0: 18.6, r1: 24.6, n: 10, speed: 0.14, col: COL.coral, col2: COL.straw },
 ];
 
-export function build(seed) {
-  const L = new LevelBuilder(info, seed), dir = L.sign(), plates = [];
+export function build(seed, rules) {
+  const L = new LevelBuilder(info, seed, rules), dir = L.sign(), plates = [];
 
   for (const r of RINGS) {
     const spin = { speed: L.vary(r.speed) * dir };

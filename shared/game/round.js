@@ -5,6 +5,7 @@ import { Field } from '../field.js';
 import { step, IDLE } from '../physics.js';
 import { buildLevel, isFinal, THROUGH } from '../levels/index.js';
 import { KIND } from '../levels/builder.js';
+import { cleanRules } from '../levels/difficulty.js';
 import { mulberry32 } from '../../engine/core/math.js';
 import { RULES } from './rules.js';
 
@@ -18,12 +19,15 @@ export function targetFor(index, starters, show = MAX_PLAYERS) {
 }
 
 export class Round {
+  // index: the place in the show; level: which round (into ROUNDS), built to rules { difficulty, noFall }
   // players: { id, brain }; show: how many started the show; emit(type, a, b): events; budget: the bots' ThinkBudget
-  constructor({ index, seed, players, show = MAX_PLAYERS, budget, emit }) {
+  constructor({ index, level = index, rules, seed, players, show = MAX_PLAYERS, budget, emit }) {
     this.index = index;
     this.final = isFinal(index);
     this.seed = seed;
-    this.level = buildLevel(index, seed);
+    this.levelIndex = level;
+    this.rules = cleanRules(rules);
+    this.level = buildLevel(level, seed, this.rules);
     this.field = new Field(this.level);
     this.rule = RULES[this.level.kind];
     this.budget = budget;

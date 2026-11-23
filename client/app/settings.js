@@ -2,6 +2,7 @@
 import { cleanLook, ENAMELS, HATS } from '../../shared/looks.js';
 import { BOTS_FILL, MAX_PLAYERS } from '../../shared/config.js';
 import { AUTO, LANGUAGES } from '../i18n/index.js';
+import { DIFFICULTY, cleanRules } from '../../shared/levels/difficulty.js';
 
 const KEY = 'boilover.settings';
 const DEFAULTS = {
@@ -9,6 +10,7 @@ const DEFAULTS = {
   invert: false, names: true, shake: !matchMedia('(prefers-reduced-motion: reduce)').matches, haptics: true, perf: false,
   name: '', look: null,
   bots: BOTS_FILL, someBots: 7,     // for lobbies this player opens
+  difficulty: DIFFICULTY.EASY, noFall: false,
 };
 
 const pick = (n) => Math.floor(Math.random() * n);
@@ -26,6 +28,8 @@ export function loadSettings() {
   const count = (n) => Number.isInteger(n) && n >= 0 && n < MAX_PLAYERS;
   if (!count(settings.bots)) settings.bots = BOTS_FILL;
   if (!count(settings.someBots) || !settings.someBots) settings.someBots = DEFAULTS.someBots;
+  if (![0, 1, 2].includes(settings.difficulty)) settings.difficulty = DEFAULTS.difficulty;
+  Object.assign(settings, cleanRules(settings));
   settings.look = cleanLook(settings.look || randomLook());
   return settings;
 }

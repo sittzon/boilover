@@ -2,12 +2,12 @@
 import { LevelBuilder, STYLE, COL, KIND } from './builder.js';
 
 export const info = {
-  id: 'clockwork-crossing', kind: KIND.RACE, limit: 140,
+  id: 'clockwork-crossing', kind: KIND.RACE, limit: 140, slot: 1,
   mood: 'dusk',
 };
 
-export function build(seed) {
-  const L = new LevelBuilder(info, seed);
+export function build(seed, rules) {
+  const L = new LevelBuilder(info, seed, rules);
 
   L.deck(15, -12, 30, { col: COL.sky, col2: COL.porcelain });
   L.rails(15, -11, 30);

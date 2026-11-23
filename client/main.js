@@ -91,6 +91,8 @@ class App {
       'bots-fill': () => this.chooseBots(BOTS_FILL),
       'bots-fewer': () => this.stepBots(-1),
       'bots-more': () => this.stepBots(1),
+      difficulty: ({ level }) => this.chooseRules({ difficulty: Number(level) }),
+      'no-fall': () => this.chooseRules({ noFall: !this.show?.session.roster.rules.noFall }),
       leave: () => this.toTitle(),
       rounds: () => { this.toTitle(); this.open('practice'); },
       share: () => this.shareInvite(),
@@ -196,7 +198,7 @@ class App {
     if (this.input.isTouch) this.platform.enterFullscreen();
     if (kind === ROOM.PRACTICE) this.capturePointer();   // straight into play
     this.stage.show(STAGE.LOBBY, { look: this.settings.look });
-    this.show = new Show(this, { kind, code, round, fresh, resume, look: this.settings.look, bots: this.settings.bots });
+    this.show = new Show(this, { kind, code, round, fresh, resume, look: this.settings.look, bots: this.settings.bots, rules: this.rules });
     this.show.connect();
     this.show.refreshScreen();
   }
@@ -233,6 +235,18 @@ class App {
     session.setBots(bots);
     this.settings.bots = bots;
     if (bots && bots !== BOTS_FILL) this.settings.someBots = bots;
+    saveSettings(this.settings);
+  }
+
+  // the host's difficulty and falling off, kept for the next lobby they open
+  get rules() { return { difficulty: this.settings.difficulty, noFall: this.settings.noFall }; }
+
+  chooseRules(change) {
+    const session = this.show?.session;
+    if (!session?.isHost) return;
+    const rules = { ...session.roster.rules, ...change };
+    session.setRules(rules);
+    Object.assign(this.settings, rules);
     saveSettings(this.settings);
   }
 

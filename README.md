@@ -18,7 +18,7 @@ Node 22 or newer. Nothing to install.
 | Play | Online show. Starts when everyone in the lobby has pressed OK. |
 | Solo show | The whole show on your device, also offline. Pick the bots, press OK. Retry a round when you go out. |
 | Private party | A room with a five-character code and an invite link. Starts when everyone has pressed OK. |
-| Practice a round | Any of the six, with the field it has in a show. |
+| Practice a round | Any of the twelve, with the field it has in a show. |
 
 | | Keyboard and mouse | Gamepad | Touch |
 | --- | --- | --- | --- |
@@ -39,7 +39,28 @@ Node 22 or newer. Nothing to install.
 - A dropped connection is waited for: 15 seconds in a public lobby, three minutes in a party.
 - With no bots, none ever takes over: whoever drops out mid-show stands still for 45 seconds and is then out. With
   bots on, a bot takes over.
-- Practice starts at once, with the field that round has in a show.
+- Practice starts at once, with the field that round has in a show, and the host's last difficulty.
+
+## Difficulty and falling off
+
+The host also picks how hard the show is, and whether anyone can fall off. Both clear the OKs, like the bots, and
+are remembered for lobbies that player opens. The game is aimed at children of five to seven, so **Easy** is the
+default.
+
+| | Easy | Medium | Hard |
+| --- | --- | --- | --- |
+| Moving parts | 55% speed | 78% | full |
+| Knocks | 72% as hard | 86% | full |
+| Time limit | x1.5 | x1.25 | as set |
+| Bots | 72% pace, half the care, rarely shove | 86% pace | as tuned |
+| Gentle courses | wide jelly strips, tall kerbs, fewer obstacles | narrower, more | narrowest, most |
+
+The six gentle courses lay out more (or narrower) when it is harder; every other round is the same layout, slowed.
+Falls in survival rounds keep their timing at every level: that is the round's clock.
+
+**Nobody falls off** (off by default): drop three metres below your last firm footing and you are put straight back
+on it, no checkpoint. Survival rounds cannot work that way, so a show without falling swaps Lazy Susan and The
+Tempest for two more courses.
 
 ## Languages
 
@@ -52,14 +73,30 @@ an `<option>` in `public/index.html`. `npm test` fails on a missing key, and
 
 ## The show
 
-| # | Round | Kind | Through, of 64 |
-| --- | --- | --- | --- |
-| 1 | Morning Rush | Race: whisks, belts, vents, pistons, ladles | 42 |
-| 2 | Clockwork Crossing | Race: cogs, rafts, lifts, the great wheel | 30 |
-| 3 | Spillway | Race: four glazed chutes downhill | 20 |
-| 4 | Lazy Susan | Survival: turning plates that fall, dumpling cannons | 14 |
-| 5 | The Tempest | Survival: lightning takes the islands | 8 |
-| 6 | Hot Plates | Final: first to fill the gauge on the lit hobs | 1 |
+Six rounds, drawn afresh for every show:
+
+| # | Round | Through, of 64 |
+| --- | --- | --- |
+| 1-3 | Three obstacle courses, all different. An easy show opens on two of the gentle ones. | 42, 30, 20 |
+| 4 | Lazy Susan (survival: turning plates that fall, dumpling cannons), or a course if nobody falls off | 14 |
+| 5 | The Tempest (survival: lightning takes the islands), or a course if nobody falls off | 8 |
+| 6 | Hot Plates (final: first to fill the gauge on the lit hobs) | 1 |
+
+The obstacle courses:
+
+| Course | | Gentle |
+| --- | --- | --- |
+| Morning Rush | whisks, belts, vents, pistons, ladles | |
+| Clockwork Crossing | cogs, rafts, lifts, the great wheel | |
+| Spillway | four glazed chutes downhill | |
+| Jelly Jump | jelly strips that throw you from island to island | yes |
+| Biscuit Bridges | biscuit hills, a plank bridge under ladles, sugar cubes | yes |
+| Teacup Twirl | slowly turning saucers with cups riding on them | yes |
+| Waffle Tower | ramps up a stack of waffles, a walled syrup slide down | yes |
+| Toaster Hop | toast lifts with slopes beside them, crumb belts | yes |
+| Bubble Wash | a plate-rack slalom, bouncing soap bubbles, the draining board | yes |
+
+![The six gentle courses: Jelly Jump, Biscuit Bridges, Teacup Twirl, Waffle Tower, Toaster Hop, Bubble Wash](docs/courses.jpg)
 
 A show takes five to six minutes. A smaller one follows the same curve down to a final of about the square root of
 the show, never fewer than two, so with a handful of kettles some rounds send everyone through.
@@ -69,7 +106,7 @@ the show, never fewer than two, so with a handful of kettles some rounds send ev
 ```
 engine/    fieldkit, as a git subtree (see Engine)
 shared/    runs identically on the server, in the page and in the solo worker
-  levels/    the six rounds, as code
+  levels/    the twelve rounds, as code, and the difficulty tuning
   game/      rooms, rounds, rules, matchmaking
   bots/      house kettles: they only press buttons, and dry-run jumps on the real physics
 server/    HTTP, WebSocket, hardening
@@ -139,8 +176,11 @@ frame rate. On touch devices that cannot hold 60 it settles on a steady 30.
 ## Adding a round
 
 1. Copy a module in `shared/levels/`, lay it out with the builder, give the bots a route (`L.node`) or perches.
-2. Add it to `ROUNDS` and `THROUGH` in `shared/levels/index.js`. The last in the list is the final, whatever its kind.
-3. `node test/soak.js 10 <index>` shows whether bots finish it, how long it takes and where they fall.
+2. Add it to `ROUNDS` in `shared/levels/index.js`. A race joins the courses `playlist` draws from; give it a `slot`
+   (where in a show it fits, for practice) and `gentle: true` if an easy show may open with it. Use `L.pick(easy,
+   medium, hard)` for layout that changes with the difficulty; speeds, knocks and time scale on their own.
+3. `node test/soak.js 10 <index>` shows whether bots finish it, how long it takes and where they fall
+   (`DIFFICULTY=0` for easy).
 
 ## Assets
 

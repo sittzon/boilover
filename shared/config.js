@@ -1,5 +1,5 @@
 // What every side of Boilover agrees on: rates, tuning, message and state numbers.
-export const VERSION = 3;           // bump on any change to messages or to shared simulation
+export const VERSION = 4;           // bump on any change to messages or to shared simulation
 export const TICK_RATE = 60;
 export const TICK_MS = 1000 / TICK_RATE;
 export const DT = 1 / TICK_RATE;
@@ -8,7 +8,7 @@ export const MAX_PLAYERS = 64;
 export const BOTS_FILL = 255;       // as many bots as there are free seats
 export const seconds = (s) => Math.round(s * TICK_RATE);
 
-export const C = { HELLO: 1, INPUT: 2, ACK: 3, PING: 4, READY: 5, LEAVE: 6, RETRY: 7, SKIP: 8, EMOTE: 9, AGAIN: 10, BOTS: 11 };
+export const C = { HELLO: 1, INPUT: 2, ACK: 3, PING: 4, READY: 5, LEAVE: 6, RETRY: 7, SKIP: 8, EMOTE: 9, AGAIN: 10, BOTS: 11, RULES: 12 };
 export const S = { WELCOME: 20, SNAPSHOT: 21, DELTA: 22, EVENTS: 23, PONG: 24, KICK: 25, ROSTER: 26, ROUND: 27 };
 export const E = { QUALIFY: 1, OUT: 2, BASH: 3, EMOTE: 4, WINNER: 5 };
 

@@ -3,13 +3,13 @@ import { LevelBuilder, STYLE, COL, KIND, around, facing } from './builder.js';
 import { TAU } from '../../engine/core/math.js';
 
 export const info = {
-  id: 'tempest', kind: KIND.SURVIVAL, limit: 110,
+  id: 'tempest', kind: KIND.SURVIVAL, limit: 110, slot: 4,
   fillSpawns: true,
   mood: 'storm',
 };
 
-export function build(seed) {
-  const L = new LevelBuilder(info, seed);
+export function build(seed, rules) {
+  const L = new LevelBuilder(info, seed, rules);
   const pylons = [], spans = [], isles = [];
 
   around(8, 16.2, TAU / 16).forEach(([x, z], i) => {

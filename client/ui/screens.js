@@ -2,9 +2,17 @@
 import { ROOM, STATUS, BOTS_FILL, TICK_RATE } from '../../shared/config.js';
 import { ENAMELS, HATS, EMOTE_COUNT } from '../../shared/looks.js';
 import { ROUND_INFO, isFinal, botsBeside } from '../../shared/levels/index.js';
+import { DIFFICULTY_NAMES } from '../../shared/levels/difficulty.js';
 import { $, element, cssColor, setHidden } from './dom.js';
 import { roundText, playerName } from '../i18n/index.js';
 import { say, sayAttribute, plain } from './text.js';
+
+// by difficulty: with falling off, and without
+const RULES_TEXT = [
+  ['lobby.rules-easy', 'lobby.rules-easy-safe'],
+  ['lobby.rules-medium', 'lobby.rules-medium-safe'],
+  ['lobby.rules-hard', 'lobby.rules-hard-safe'],
+];
 
 export class Screens {
   // actions: name -> handler(dataset); onLook(look); onSetting(key, value)
@@ -142,6 +150,16 @@ export class Screens {
       count.value = bots;
       this.showBotCount();
     }
+
+    const { difficulty, noFall } = roster.rules;
+    setHidden($('lobby-rules'), !session.isHost);
+    for (let level = 0; level < DIFFICULTY_NAMES.length; level++) {
+      const button = $(`lobby-level-${level}`);
+      button.classList.toggle('on', level === difficulty);
+      button.setAttribute('aria-pressed', String(level === difficulty));
+    }
+    $('lobby-no-fall').setAttribute('aria-checked', String(noFall));
+    say($('lobby-rules-summary'), RULES_TEXT[difficulty][noFall ? 1 : 0]);
 
     const ok = $('lobby-ready');
     setHidden(ok, !joined);

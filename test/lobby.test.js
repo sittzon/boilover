@@ -4,7 +4,7 @@ import assert from 'node:assert/strict';
 import { ROOM, PHASE, STATUS, MODE, BOTS_FILL, MAX_PLAYERS, seconds } from '../shared/config.js';
 import { Hub } from '../shared/game/hub.js';
 import { IDLE } from '../shared/physics.js';
-import { ROUND_INFO, THROUGH, botsBeside } from '../shared/levels/index.js';
+import { SHOW_LENGTH, THROUGH, botsBeside } from '../shared/levels/index.js';
 import { targetFor } from '../shared/game/round.js';
 import { Session } from '../client/game/session.js';
 import { readRoster, writeRoster, writeHello, readHello } from '../shared/protocol.js';
@@ -20,7 +20,7 @@ function lobby(n, options = {}, kind = ROOM.PUBLIC) {
   return { room, people };
 }
 const run = (room, ticks) => { for (let i = 0; i < ticks; i++) room.update(); };
-const ok = (room, ...people) => { for (const p of people) room.requestReady(p, true, room.bots); };
+const ok = (room, ...people) => { for (const p of people) room.requestReady(p, true, room.bots, room.rules); };
 
 function started(n, options, kind) {
   const it = lobby(n, options, kind);
@@ -47,7 +47,7 @@ for (const [name, kind] of [['public', ROOM.PUBLIC], ['private', ROOM.PRIVATE]])
     const { room, people } = lobby(2, {}, kind);
     ok(room, ...people);
     run(room, 90);
-    room.requestReady(people[0], false, room.bots);
+    room.requestReady(people[0], false, room.bots, room.rules);
     run(room, seconds(20));
     assert.equal(room.phase, PHASE.LOBBY);
   });
@@ -104,7 +104,7 @@ test('only the host sets the bots, and then everyone OKs again', () => {
   room.requestBots(host, 4);
   assert.equal(room.bots, 4);
   assert.ok(!host.ready && !guest.ready);
-  room.requestReady(guest, true, BOTS_FILL);      // pressed on the old setting
+  room.requestReady(guest, true, BOTS_FILL, room.rules);      // pressed on the old setting
   assert.equal(guest.ready, false);
   room.leave(host);
   room.requestBots(guest, 0);                     // the host now
@@ -114,7 +114,7 @@ test('only the host sets the bots, and then everyone OKs again', () => {
 test('nothing changes the bots or OKs once a show runs', () => {
   const { room, people } = started(2, { bots: 0 });
   room.requestBots(people[0], 9);
-  room.requestReady(people[0], false, 0);
+  room.requestReady(people[0], false, 0, room.rules);
   assert.equal(room.bots, 0);
   assert.equal(room.phase, PHASE.ROUND);
 });
@@ -234,8 +234,8 @@ test('falling in a round with nobody to spare still goes through', () => {
 test('every size of show narrows evenly to a final', () => {
   for (let show = 1; show <= MAX_PLAYERS; show++) {
     let field = show;
-    for (let index = 0; index < ROUND_INFO.length; index++) {
-      if (index === ROUND_INFO.length - 1) assert.ok(field >= Math.min(2, show), `show of ${show}`);
+    for (let index = 0; index < SHOW_LENGTH; index++) {
+      if (index === SHOW_LENGTH - 1) assert.ok(field >= Math.min(2, show), `show of ${show}`);
       const next = targetFor(index, field, show);
       assert.ok(next <= field && next >= 1, `show of ${show}, round ${index}`);
       if (show === MAX_PLAYERS) assert.equal(next, THROUGH[index]);
@@ -257,7 +257,7 @@ test('small shows reach the podium through all six rounds', () => {
       room.update();
     }
     assert.equal(room.phase, PHASE.PODIUM, `show of ${total}`);
-    assert.equal(played.size, ROUND_INFO.length, `show of ${total}`);
+    assert.equal(played.size, SHOW_LENGTH, `show of ${total}`);
     assert.ok(room.players.has(room.winner));
   }
 });
@@ -274,7 +274,7 @@ test('the bot setting and the OKs travel', () => {
   assert.equal(readHello(hello).bots, 9);
   const { room, people } = lobby(2, { bots: 9 });
   ok(room, people[1]);
-  const r = new Reader(writeRoster(room.hostId, room.bots, [...room.players.values()]));
+  const r = new Reader(writeRoster(room.hostId, room.bots, room.rules, [...room.players.values()]));
   r.u8();
   const roster = readRoster(r);
   assert.equal(roster.bots, 9);
@@ -286,7 +286,7 @@ test('a lobby cannot be used to flood everyone with rosters', () => {
   run(room, 20);
   const sent = people[0].conn.sent.length;
   for (let t = 0; t < seconds(1); t++) {
-    room.requestReady(people[1], t % 2 === 0, room.bots);
+    room.requestReady(people[1], t % 2 === 0, room.bots, room.rules);
     room.update();
   }
   assert.ok(people[0].conn.sent.length - sent <= 8);

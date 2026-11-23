@@ -7,7 +7,8 @@ import {
 import { IDLE } from '../physics.js';
 import { BotBrain, ThinkBudget } from '../bots/brain.js';
 import { botIdentity } from '../looks.js';
-import { ROUNDS, THROUGH, botsBeside } from '../levels/index.js';
+import { ROUNDS, ROUND_INFO, THROUGH, botsBeside, playlist } from '../levels/index.js';
+import { DEFAULT_RULES, cleanRules, packRules } from '../levels/difficulty.js';
 import { mulberry32 } from '../../engine/core/math.js';
 import { Writer } from '../../engine/wire/codec.js';
 import { NONE, writeKick, writeWelcome, writeRoster, writeRound, writeSelf, writeShared } from '../protocol.js';
@@ -58,17 +59,23 @@ class Player {
 
 export class Room {
   // createSession(conn): what delivers events and snapshots to one connection
-  // bots: a number, or BOTS_FILL; lobbyTicks: from the last OK to the start
-  constructor({ kind, code = '', round = 0, bots = BOTS_FILL, createSession, budget = 520, lobbyTicks = LOBBY_TICKS }) {
+  // bots: a number, or BOTS_FILL; rules: { difficulty, noFall }; round: which one to practise
+  // lobbyTicks: from the last OK to the start
+  constructor({
+    kind, code = '', round = 0, bots = BOTS_FILL, rules = DEFAULT_RULES, createSession, budget = 520, lobbyTicks = LOBBY_TICKS,
+  }) {
     Object.assign(this, { kind, code, createSession, lobbyTicks: kind === ROOM.SOLO ? 0 : lobbyTicks });
     this.bots = bots < MAX_PLAYERS ? bots : BOTS_FILL;
+    this.rules = cleanRules(rules);
     this.botsTakeOver = true;
     this.showSize = MAX_PLAYERS;
-    // a practice round has the field it would have in a show
-    this.practiceField = round > 0 && round < THROUGH.length ? THROUGH[round - 1] : MAX_PLAYERS;
-    this.sequence = kind === ROOM.PRACTICE ? [Math.min(ROUNDS.length - 1, round)] : ROUNDS.map((_, i) => i);
     this.seed = randomSeed();
     this.rng = mulberry32(this.seed);
+    // a practice round stands where it would in a show, with the field it would have there
+    this.practice = Math.min(ROUNDS.length - 1, round);
+    const slot = ROUND_INFO[this.practice].slot;
+    this.practiceField = slot > 0 ? THROUGH[slot - 1] : MAX_PLAYERS;
+    this.sequence = [];
     this.budget = new ThinkBudget(budget);
     this.players = new Map();
     this.tick = 0;
@@ -158,7 +165,7 @@ export class Room {
     if (entry && this.phase === PHASE.ROUND) this.round.forfeit(entry);
   }
 
-  roster() { return writeRoster(this.hostId, this.bots, [...this.players.values()]); }
+  roster() { return writeRoster(this.hostId, this.bots, this.rules, [...this.players.values()]); }
 
   resumable(token) {
     if (!token) return null;
@@ -174,8 +181,9 @@ export class Room {
 
   // -- what people ask for -------------------------------------------------------------------------------------------
 
-  requestReady(p, ready, bots) {
-    if (this.phase !== PHASE.LOBBY || p.ready === ready || (ready && bots !== this.bots)) return;
+  requestReady(p, ready, bots, rules) {
+    const seen = bots === this.bots && packRules(rules) === packRules(this.rules);
+    if (this.phase !== PHASE.LOBBY || p.ready === ready || (ready && !seen)) return;
     p.ready = ready;
     this.rosterDirty = true;
   }
@@ -186,6 +194,16 @@ export class Room {
     const value = bots < MAX_PLAYERS ? bots : BOTS_FILL;
     if (value === this.bots) return;
     this.bots = value;
+    for (const q of this.players.values()) q.ready = false;
+    this.rosterDirty = true;
+  }
+
+  // the host's choice of difficulty and falling off; everyone then OKs it again
+  requestRules(p, rules) {
+    if (this.phase !== PHASE.LOBBY || p.id !== this.hostId) return;
+    const value = cleanRules(rules);
+    if (packRules(value) === packRules(this.rules)) return;
+    this.rules = value;
     for (const q of this.players.values()) q.ready = false;
     this.rosterDirty = true;
   }
@@ -242,14 +260,15 @@ export class Room {
     this.rosterAt = -ROSTER_GAP;     // the names go out with the round
     this.counting = false;
     this.winner = NONE;
+    this.sequence = practice ? [this.practice] : playlist(this.rng, this.rules);
     this.beginRound(0, [...this.players.values()]);
   }
 
   beginRound(at, field) {
-    const index = this.sequence[at];
+    const level = this.sequence[at], index = this.kind === ROOM.PRACTICE ? ROUND_INFO[level].slot : at;
     this.roundAt = at;
     this.round = new Round({
-      index, seed: randomSeed(), players: field, show: this.showSize, budget: this.budget, emit: (type, a, b) => this.emit(type, a, b),
+      index, level, rules: this.rules, seed: randomSeed(), players: field, show: this.showSize, budget: this.budget, emit: (type, a, b) => this.emit(type, a, b),
     });
     this.phase = PHASE.ROUND;
     this.skip = false;
@@ -262,7 +281,7 @@ export class Room {
     // the next update processes round.tick
     this.start = this.tick + 1 - round.tick;
     this.roundMsg = writeRound({
-      index: round.index, seed: round.seed, start: this.start, target: round.target, ids: round.entries.map((e) => e.id),
+      index: round.index, level: round.levelIndex, rules: round.rules, seed: round.seed, start: this.start, target: round.target, ids: round.entries.map((e) => e.id),
     });
     this.broadcast(this.roundMsg);
   }

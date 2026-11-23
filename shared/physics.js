@@ -8,9 +8,11 @@ import { clamp, wrapAngle } from '../engine/core/math.js';
 export const IDLE = Object.freeze({ mx: 0, mz: 0, buttons: 0 });
 
 const A = [0, 0, 0], HIT = [0, 0, 0, 0, 0, 0], NOW = [0, 0, 0], NEXT = [0, 0, 0];
+// with falling off turned off: this far below your last firm footing, you are put back on it
+export const NO_FALL = { drop: 3, ticks: 28 };
 const SEG0 = P.radius, SEG1 = P.height - P.radius;   // the capsule's inner segment, above the feet
 // contact results, reused
-const ground = { solid: null, ny: 0, nx: 0, nz: 0, vx: 0, vy: 0, vz: 0, px: 0, py: 0, pz: 0 };
+const ground = { solid: null, ny: 0, top: 0, nx: 0, nz: 0, vx: 0, vy: 0, vz: 0, px: 0, py: 0, pz: 0 };
 
 export function quantizeInput(mx, mz, buttons) {
   const l = Math.sqrt(mx * mx + mz * mz), k = l > 1 ? 1 / l : 1;
@@ -45,7 +47,8 @@ export function step(b, input, tick, field, id = 0, others = null) {
   if (others) separate(b, others);
   integrate(b, tick, field, !!b.grounded);
   advanceCheckpoint(b, field.level);
-  if (b.y < field.level.killY(b.z)) fall(b);
+  const { level } = field;
+  if (b.y < level.killY(b.z) || (level.noFall && b.mode !== MODE.LAUNCH && b.y < b.homeY - NO_FALL.drop)) fall(b, level);
   roundBody(b);
 }
 
@@ -186,7 +189,7 @@ function contact(b, s, p, d, tick, field) {
     b.y += depth / ny;   // straight up, so standing on a slope does not creep down it
     if (b.vy > svy + 1.5 && !b.grounded) return;   // on the way up past an edge
     if (ny >= ground.ny) {
-      Object.assign(ground, { solid: s, nx, ny, nz, vx: svx, vy: svy, vz: svz, px: p[2], py: p[5], pz: p[8] });
+      Object.assign(ground, { solid: s, top: lny, nx, ny, nz, vx: svx, vy: svy, vz: svz, px: p[2], py: p[5], pz: p[8] });
     }
     return;
   }
@@ -236,6 +239,8 @@ function land(b, tick, field) {
   b.slopeX = P.gravity * ground.ny * ground.nx;
   b.slopeZ = P.gravity * ground.ny * ground.nz;
   b.support = s.i;
+  // firm footing: still, flat on its top face, and not too steep to stand on again
+  if (!s.move && !s.launch && ground.top > 0.995 && ground.ny > 0.85) { b.homeX = b.x; b.homeY = b.y; b.homeZ = b.z; }
 }
 
 function advanceCheckpoint(b, level) {
@@ -243,17 +248,21 @@ function advanceCheckpoint(b, level) {
   if (next && b.grounded && b.z <= next.z) b.cp++;
 }
 
-function fall(b) {
+function fall(b, level) {
   b.vx = b.vy = b.vz = b.gx = b.gy = b.gz = 0;
   b.grounded = 0; b.support = -1;
-  b.mode = MODE.RESPAWN; b.timer = P.respawnTicks;
+  b.mode = MODE.RESPAWN; b.timer = level.noFall ? NO_FALL.ticks : P.respawnTicks;
 }
 
 function waitToRespawn(b, level, id) {
   if (!level.respawns) return;   // in a survival round a fall is final (the server takes the player out)
   if (b.timer > 1) { b.timer--; return; }
-  const cp = level.checkpoints[b.cp], [x, y, z] = cp.spots[id % cp.spots.length], { charge } = b;
-  resetBody(b, x, y, z, cp.yaw, b.cp);
+  const { charge } = b;
+  if (level.noFall) resetBody(b, b.homeX, b.homeY + 0.05, b.homeZ, b.yaw, b.cp);
+  else {
+    const cp = level.checkpoints[b.cp], [x, y, z] = cp.spots[id % cp.spots.length];
+    resetBody(b, x, y, z, cp.yaw, b.cp);
+  }
   b.charge = charge; b.safe = P.safeTicks;
   roundBody(b);
 }
