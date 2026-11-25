@@ -137,8 +137,8 @@ git config pull.rebase false
 Then:
 
 ```sh
-git subtree pull --prefix=engine ../gridline-engine main    # bring engine changes into the game
-git subtree push --prefix=engine ../gridline-engine main    # send changes made in engine/ back
+git subtree pull --prefix=engine ../fieldkit main    # bring engine changes into the game
+git subtree push --prefix=engine ../fieldkit main    # send changes made in engine/ back
 ```
 
 - Never rebase over an engine update (`git pull --rebase`, `--rebase=merges`, `git rebase`): it replays engine files
