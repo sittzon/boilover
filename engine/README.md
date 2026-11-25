@@ -24,12 +24,12 @@ npm run arena          # the example game on http://localhost:8090 (PORT, BOTS)
   per-player tracks (Arena uses interest management: far players are refreshed every 2nd / 3rd snapshot).
   It has no DOM, so `test/arena.test.js` runs it headless against a real server.
 - `public/main.js`: the page: `InputDevices` without pointer lock, interpolation, `AudioCore` sounds,
-  the quality governor (frame-rate tier and resolution: `engine/quality/` with a four-step policy and no CPU levels),
+  the quality governor (frame-rate tier and resolution: `fieldkit/quality/` with a four-step policy and no CPU levels),
   the service worker and the reload onto a new version.
 
 ## Modules
 
-The URL tree mirrors the file tree (`/core/`, `/wire/`, `/client/`, ...; Gridline mounts them under `/engine/`), so
+The URL tree mirrors the file tree (`/core/`, `/wire/`, `/client/`, ...; Gridline mounts them under `/fieldkit/`), so
 relative imports resolve the same in Node and the browser. Serve everything except `server/`, `pwa/` and `test/`.
 
 - `core/math.js`: clamp / lerp / angles, `mulberry32` (seeded RNG), noise, `mat4`, `rayAABB`.
@@ -59,7 +59,7 @@ relative imports resolve the same in Node and the browser. Serve everything exce
 - `quality/`: the quality governor (`index.js` exports it all). `governor.js` `QualityGovernor`: three tracks - the
   frame-rate tier, a CPU level (the game's, 0..cpuLevels), a GPU step (the policy's list of [scale, effect level]) - moved
   one at a time by what limits the frame, each step up a trial with backoff; holds, pins, an outside-limit probe;
-  `apply(state)` is the game's. `pacer.js` `Pacer` (refresh estimate, even tiers, the frame gate), `meter.js` (pressure
+  `apply(state)` is the game's. `pacer.js` `Pacer` (refresh estimate - `fitRefresh`, the frame times fitted to each common rate's grid - even tiers, the frame gate), `meter.js` (pressure
   windows: late share, never a mean), `policy.js` (default step lists per device class), `profile.js` (the settled state
   per device, `gpuName`), `trace.js` (`TraceRecorder`, `replay`), `sim.js` (a modelled device for tests and benches).
   Use: `tick(now)` every rAF, `if (!shouldDraw(now)) return`, then `frame(dt, work, { hold })` after the frame.
@@ -107,11 +107,11 @@ are rebuilt). Push what you decode with `pushSnapshot`, and draw others at `serv
 ## Where it comes from
 
 fieldkit was extracted from Gridline in phases, each timed against Gridline before the extraction so that the
-engine costs nothing at run time (Gridline's `docs/engine-plan.md`). There it lives at `engine/` as a git subtree:
+engine costs nothing at run time (Gridline's `docs/engine-plan.md`). There it lives at `fieldkit/` as a git subtree:
 
 ```sh
-git subtree pull --prefix engine <fieldkit repo> main    # bring engine changes into the game
-git subtree push --prefix engine <fieldkit repo> main    # send changes made in the game back
+git subtree pull --prefix fieldkit <fieldkit repo> main    # bring engine changes into the game
+git subtree push --prefix fieldkit <fieldkit repo> main    # send changes made in the game back
 ```
 
 Nothing in here may import from the game that uses it.
