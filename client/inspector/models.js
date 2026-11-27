@@ -21,7 +21,7 @@ export class ModelsView {
     if (!this.names.includes(this.state.mesh)) this.state.mesh = this.names[0];
     this.build(true);
     this.buildPanel();
-    this.app.hint('Drag to turn · right-drag to pan · wheel to zoom · T turntable');
+    this.app.hint('Drag to turn · right-drag to pan · wheel to zoom · F frames and follows it · T turntable');
   }
 
   leave() { this.app.orbit.spin = 0; }
@@ -76,7 +76,18 @@ export class ModelsView {
 
   toggleSpin() { this.app.orbit.spin = this.app.orbit.spin ? 0 : 0.6; }
 
-  key(code) { if (code === 'KeyT') this.toggleSpin(); }
+  key(code) {
+    if (code === 'KeyT') this.toggleSpin();
+    else if (code === 'KeyF') this.follow();
+  }
+
+  // F: the model in the middle again, from far enough to see all of it
+  follow() {
+    const { min, max } = this.info, mesh = this.state.mesh, size = Math.max(...[0, 1, 2].map((k) => max[k] - min[k]));
+    const { orbit, view } = this.app, aspect = view.clientWidth / Math.max(1, view.clientHeight);
+    orbit.focus({ label: mesh, at: () => (this.state.mesh === mesh ? [0, (min[1] + max[1]) / 2, 0] : null) },
+      Math.max(2.5, (size * 0.85) / (Math.tan(orbit.fov / 2) * Math.min(1, aspect))));
+  }
 
   describe() {
     if (!this.out) return;

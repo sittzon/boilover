@@ -66,6 +66,7 @@ class Inspector {
     this.current = this.views[name];
     for (const b of document.querySelectorAll('#tabs button')) b.classList.toggle('on', b.dataset.view === name);
     this.renderer.particles.clear();
+    this.orbit.release();
     this.current.enter(saved);
     this.save();
   }
@@ -129,6 +130,7 @@ class Inspector {
     }
     this.overlayDraw.begin(renderer.view.viewProj);
     this.current.overlay(this.overlayDraw);
+    if (this.orbit.follow) this.overlayDraw.badge(`Following ${this.orbit.follow.label} · pan or fly (WASD/QE) to let go`);
     if (this.shoot) this.screenshot();
     this.meter(real);
   }

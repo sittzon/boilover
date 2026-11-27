@@ -105,6 +105,20 @@ export class Overlay {
     this.path(pts, { ...style, closed: true });
   }
 
+  // a line of text pinned to the view's top left
+  badge(str) {
+    const { ctx } = this;
+    ctx.font = '600 12px ui-sans-serif, system-ui, sans-serif';
+    const w = ctx.measureText(str).width + 16;
+    ctx.globalAlpha = 0.85;
+    ctx.fillStyle = '#12191c';
+    ctx.fillRect(10, 10, w, 24);
+    ctx.globalAlpha = 1;
+    ctx.fillStyle = '#f2b84b';
+    ctx.textAlign = 'left';
+    ctx.fillText(str, 18, 26);
+  }
+
   // a solid's collision shape at pose p (see shared/motion.js)
   solid(s, p, style) {
     const w = (x, y, z) => toWorld(p, x, y, z, [0, 0, 0]);

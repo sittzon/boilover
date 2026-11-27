@@ -9,6 +9,7 @@ import { createFigure, animate, startEmote, EMOTE } from '../anim/figure.js';
 import { buildScenery } from '../render/scenery.js';
 import { MOODS } from '../render/moods.js';
 import { t } from '../i18n/index.js';
+import { viewRay } from './overlay.js';
 
 const TOP = 0.02;   // the bench's top
 const EMOTE_SECONDS = [1.1, 1.0, 1.0, 1.4];
@@ -103,7 +104,7 @@ export class KettleView {
     this.recast();
     this.view('front', true);
     this.buildPanel();
-    this.app.hint('Drag to turn · right-drag to pan · wheel to zoom · WASD/QE move · T turntable');
+    this.app.hint('Drag to turn · right-drag to pan · wheel to zoom · WASD/QE move · click a kettle, F follows it · T turntable');
   }
 
   leave() { this.app.orbit.spin = 0; }
@@ -129,6 +130,7 @@ export class KettleView {
   get hero() { return this.cast[0].figure; }
 
   view(name, now = false) {
+    this.app.orbit.release();
     const { orbit } = this.app, s = this.state.scale, spread = this.cast.length > 1 ? Math.abs(this.cast[this.cast.length - 1].ox) : 0;
     const crowd = this.state.lineup === 'crowd';
     // wide enough for the whole row in this window's shape
@@ -202,7 +204,33 @@ export class KettleView {
 
   toggleSpin() { this.app.orbit.spin = this.app.orbit.spin ? 0 : 0.6; }
 
-  key(code) { if (code === 'KeyT') this.toggleSpin(); }
+  key(code) {
+    if (code === 'KeyT') this.toggleSpin();
+    else if (code === 'KeyF') this.follow();
+  }
+
+  // a click picks the kettle under it, for F
+  click(ndc) {
+    const ray = viewRay(this.app.renderer.view.inverse, ndc[0], ndc[1]);
+    let best = null, bestT = Infinity;
+    for (const c of this.cast) {
+      const f = c.figure, r = 0.7 * f.scale;
+      const ox = ray.o[0] - f.x, oy = ray.o[1] - (f.y + 0.7 * f.scale), oz = ray.o[2] - f.z;
+      const b = ox * ray.d[0] + oy * ray.d[1] + oz * ray.d[2], disc = b * b - (ox * ox + oy * oy + oz * oz - r * r);
+      const t = disc < 0 ? Infinity : -b - Math.sqrt(disc);
+      if (t > 0 && t < bestT) { bestT = t; best = c; }
+    }
+    this.picked = best;
+  }
+
+  // F: keep the picked kettle (else the first) in the middle as it runs and jumps
+  follow() {
+    const c = this.picked && this.cast.includes(this.picked) ? this.picked : this.cast[0], f = c.figure;
+    this.app.orbit.focus({
+      label: `kettle ${this.cast.indexOf(c)}`,
+      at: () => (this.cast.includes(c) ? [f.x, f.y + 0.85 * f.scale, f.z] : null),
+    }, 4.2 * f.scale);
+  }
 
   // Manual starts from whatever the kettle is doing now
   freeze() {
@@ -276,7 +304,8 @@ export class KettleView {
   }
 
   overlay(o) {
-    const s = this.state;
+    const s = this.state, picked = this.picked && this.cast.includes(this.picked) && this.cast.length > 1 ? this.picked.figure : null;
+    if (picked) o.capsule(picked.x, picked.y, picked.z, PHYS.radius * picked.scale, PHYS.height * picked.scale, { color: '#ffffff', width: 1.6 });
     if (s.grid) o.grid(0, TOP + 0.01, 0, 6);
     if (s.capsule) {
       for (const { figure: f } of this.cast) {

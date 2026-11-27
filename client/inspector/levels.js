@@ -1,10 +1,11 @@
 // Every round, built as a show builds it (seed, difficulty, falling off), at any moment of its clock. Overlays draw
 // what the simulation sees: collision shapes, the bots' route, checkpoints, spawns, the kill plane. A click picks a
-// solid; Drive drops a kettle on the real physics (shared/physics.js) to try a jump.
+// solid, a prop or a kettle, and F follows it; Drive drops a kettle on the real physics (shared/physics.js) to try a
+// jump.
 import { ROUND_INFO, buildLevel } from '../../shared/levels/index.js';
 import { STYLE, KIND } from '../../shared/levels/builder.js';
 import { DIFFICULTY } from '../../shared/levels/difficulty.js';
-import { SHAPE } from '../../shared/shapes.js';
+import { SHAPE, reach } from '../../shared/shapes.js';
 import { Field } from '../../shared/field.js';
 import { poseAt, DROP_DEPTH } from '../../shared/motion.js';
 import { createBody, resetBody } from '../../shared/body.js';
@@ -48,7 +49,8 @@ export class LevelsView {
     };
     this.tick = 0;
     this.pose = new Float64Array(12);
-    this.selected = null;
+    this.selected = null;   // the picked solid, outlined
+    this.picked = null;     // { kind: 'solid' | 'prop' | 'kettle', solid | prop | figure }
     this.driving = null;
     this.hazards = new Hazards(app.renderer, app.cues);
   }
@@ -56,7 +58,7 @@ export class LevelsView {
   enter(saved) {
     Object.assign(this.state, saved);
     this.build(true);
-    this.app.hint('Click a solid to inspect it · double-click to aim the camera there · drag / right-drag / wheel · WASD/QE fly · Shift faster');
+    this.app.hint('Click a solid, prop or kettle to inspect it · F follows it · double-click aims there · drag / right-drag / wheel · WASD/QE fly');
   }
 
   leave() {
@@ -71,7 +73,8 @@ export class LevelsView {
     this.app.renderer.setScene(this.level, { mood: s.mood || this.level.mood, scenery: this.scenery });
     this.applyFog();
     this.hazards.reset(this.level);
-    this.selected = null;
+    this.selected = this.picked = null;
+    this.app.orbit.release();
     this.limit = (this.level.limit || 120) * TICK_RATE;
     this.tick = Math.min(this.tick, this.limit);
     if (this.driving) this.placeKettle(this.middleSpawn());
@@ -147,7 +150,7 @@ export class LevelsView {
 
     panel.section('Selected');
     this.info = panel.readout();
-    this.info.textContent = 'Click a solid.';
+    this.info.textContent = 'Click a solid, prop or kettle. F follows it.';
 
     panel.section('Round facts');
     const solids = level.solids, moving = solids.filter((x) => x.move).length;
@@ -165,6 +168,7 @@ export class LevelsView {
 
   jump(k) {
     const level = this.level;
+    this.app.orbit.release();
     if (k === 'all') return this.frameAll();
     if (k === 'start') {
       const [x, y, z] = level.spawns[0] || [0, 0, 0], last = level.spawns[level.spawns.length - 1] || [x, y, z];
@@ -185,6 +189,7 @@ export class LevelsView {
   }
 
   startDriving() {
+    this.app.orbit.release();
     this.driving = { body: createBody(), figure: createFigure(0, { body: 0, trim: 3, hat: 2 }), acc: 0, buttons: 0 };
     this.app.orbit.keysMove = false;
     this.placeKettle(this.middleSpawn());
@@ -220,6 +225,7 @@ export class LevelsView {
   }
 
   key(code) {
+    if (code === 'KeyF' && !this.driving) return this.follow();
     if (!this.driving) return;
     if (code === 'KeyR') {
       const b = this.driving.body, cp = this.level.checkpoints[b.cp];
@@ -281,7 +287,7 @@ export class LevelsView {
 
     const camera = app.orbit.update(this.app.real);
     this.hazards.update(this.tick, dt, camera.eye);
-    if (this.selected) this.describe(this.selected);
+    if (this.picked) this.describe(this.picked);
     if (this.stats) this.stats.textContent = `tick ${Math.round(this.tick)}   triangles ${app.renderer.stats.triangles.toLocaleString()}`;
     return { camera, figures, tick: this.tick };
   }
@@ -303,15 +309,60 @@ export class LevelsView {
     return fallen > 0 && 9 * fallen * fallen >= DROP_DEPTH;
   }
 
+  // where a prop is now (riding its solid, if it has one) and how big: null while its solid has fallen away
+  propAt(p) {
+    const info = this.app.models.info[p.mesh], scale = p.scale ?? 1;
+    let x = p.x, y = p.y, z = p.z;
+    if (p.follow >= 0) {
+      const host = this.level.solids[p.follow];
+      if (this.gone(host)) return null;
+      const h = poseAt(host, this.tick, new Float64Array(12));
+      x = h[9] + h[0] * p.x + h[1] * p.y + h[2] * p.z;
+      y = h[10] + h[3] * p.x + h[4] * p.y + h[5] * p.z;
+      z = h[11] + h[6] * p.x + h[7] * p.y + h[8] * p.z;
+    }
+    const radius = 0.5 * Math.hypot(...[0, 1, 2].map((k) => info.max[k] - info.min[k])) * scale;
+    return { at: [x, y + ((info.min[1] + info.max[1]) / 2) * scale, z], base: [x, y, z], radius };
+  }
+
+  get kettles() {
+    const out = this.crowd.map(({ f }) => f);
+    if (this.driving && this.driving.figure.shown) out.push(this.driving.figure);
+    return out;
+  }
+
+  // the nearest solid, prop or kettle under a view point
   pick(ndc) {
     const ray = viewRay(this.app.renderer.view.inverse, ndc[0], ndc[1]);
-    return pickSolid(this.level.solids, (s) => poseAt(s, this.tick, new Float64Array(12)), ray, (s) => this.gone(s));
+    const solid = pickSolid(this.level.solids, (s) => poseAt(s, this.tick, new Float64Array(12)), ray, (s) => this.gone(s));
+    let best = solid && { kind: 'solid', solid: solid.solid, t: solid.t, point: solid.point };
+    // props and kettles by a sphere round each: a prop's a little tighter than its corners, so it doesn't steal
+    // clicks meant for the deck it stands on
+    const sphere = (c, r) => {
+      const ox = ray.o[0] - c[0], oy = ray.o[1] - c[1], oz = ray.o[2] - c[2];
+      const b = ox * ray.d[0] + oy * ray.d[1] + oz * ray.d[2], disc = b * b - (ox * ox + oy * oy + oz * oz - r * r);
+      if (disc < 0) return Infinity;
+      const t = -b - Math.sqrt(disc);
+      return t > 0 ? t : Infinity;
+    };
+    for (const prop of this.level.props) {
+      const p = this.propAt(prop);
+      if (!p) continue;
+      const t = sphere(p.at, p.radius * 0.6);
+      if (t < (best?.t ?? Infinity)) best = { kind: 'prop', prop, t, point: p.at };
+    }
+    for (const figure of this.kettles) {
+      const c = [figure.x, figure.y + 0.7 * figure.scale, figure.z], t = sphere(c, 0.65 * figure.scale);
+      if (t < (best?.t ?? Infinity)) best = { kind: 'kettle', figure, t, point: c };
+    }
+    return best;
   }
 
   click(ndc) {
     const hit = this.pick(ndc);
-    this.selected = hit ? hit.solid : null;
-    if (!hit) this.info.textContent = 'Nothing there. Click a solid.';
+    this.picked = hit;
+    this.selected = hit?.kind === 'solid' ? hit.solid : null;
+    if (!hit) this.info.textContent = 'Nothing there. Click a solid, prop or kettle.';
   }
 
   doubleClick(ndc) {
@@ -319,7 +370,46 @@ export class LevelsView {
     if (hit) this.app.orbit.frame(hit.point, Math.min(this.app.orbit.dist, 16));
   }
 
-  describe(s) {
+  // F: keep the picked thing in the middle of the view as it moves
+  follow() {
+    const hit = this.picked, orbit = this.app.orbit;
+    if (!hit) { this.info.textContent = 'Click something first, then F follows it.'; return; }
+    if (hit.kind === 'solid') {
+      const s = hit.solid, p = new Float64Array(12);
+      orbit.focus({ label: `solid ${s.i}`, at: () => (this.gone(s) ? null : [...poseAt(s, this.tick, p).subarray(9, 12)]) },
+        Math.max(6, reach(s) * 2.6));
+    } else if (hit.kind === 'prop') {
+      const prop = hit.prop, size = this.propAt(prop)?.radius ?? 2;
+      orbit.focus({ label: `prop ${prop.mesh}`, at: () => this.propAt(prop)?.at ?? null }, Math.max(4, size * 3));
+    } else {
+      const f = hit.figure;
+      orbit.focus({ label: 'kettle', at: () => (this.kettles.includes(f) ? [f.x, f.y + 0.8 * f.scale, f.z] : null) }, 5 * f.scale);
+    }
+  }
+
+  describe(hit) {
+    if (hit.kind === 'solid') return this.describeSolid(hit.solid);
+    const r = (v) => +v.toFixed(2);
+    if (hit.kind === 'kettle') {
+      const f = hit.figure;
+      this.info.textContent = `kettle ${f.id}${this.driving?.figure === f ? ' (driven)' : ''}\nat     ${r(f.x)} ${r(f.y)} ${r(f.z)}\n`
+        + `look   body ${f.look.body} trim ${f.look.trim} hat ${f.look.hat}`;
+      return;
+    }
+    const p = hit.prop, now = this.propAt(p);
+    const lines = [
+      `prop ${p.mesh}  (L.prop)`,
+      now ? `now at ${now.base.map(r).join(' ')}` : 'gone with its solid',
+      `built  ${r(p.x)} ${r(p.y)} ${r(p.z)}  yaw ${r(p.yaw)}  scale ${r(p.scale ?? 1)}`,
+      `tints  ${hex(p.tint ?? 0)} ${hex(p.tint2 ?? 0)}`,
+      p.follow >= 0 ? `rides  solid ${p.follow} (its offsets are in that solid's frame)` : null,
+      p.spin ? `spins  ${r(p.spin)}` : null,
+      p.steam ? 'steam  vents' : null,
+    ];
+    this.info.textContent = lines.filter(Boolean).join('\n');
+  }
+
+  describeSolid(s) {
     const p = this.poseOf(s), r = (v) => (Math.abs(v) < 1e-9 ? 0 : +v.toFixed(3));
     const size = s.shape === SHAPE.BOX ? `${r(s.sx * 2)} x ${r(s.sy * 2)} x ${r(s.sz * 2)} (w h d)`
       : s.shape === SHAPE.CYL ? `radius ${r(s.sx)}, height ${r(s.sy * 2)}`
@@ -411,6 +501,16 @@ export class LevelsView {
         o.path([[xs[0], -9, b.minZ], [xs[1], -9, b.minZ], [xs[1], -9, b.maxZ], [xs[0], -9, b.maxZ]], { color: '#ff4d4d', width: 1.5, dash: [3, 4], closed: true });
         o.text(xs[1], -9, b.maxZ, 'kill plane y -9', { color: '#ff4d4d', align: 'left' });
       }
+    }
+    if (this.picked?.kind === 'prop') {
+      const p = this.propAt(this.picked.prop);
+      if (p) {
+        o.circle(p.at[0], p.base[1], p.at[2], p.radius * 0.6, { color: '#ffffff', width: 2 });
+        o.text(p.at[0], p.at[1] + p.radius * 0.6, p.at[2], this.picked.prop.mesh, { color: '#ffffff' });
+      }
+    } else if (this.picked?.kind === 'kettle') {
+      const f = this.picked.figure;
+      o.capsule(f.x, f.y, f.z, PHYS.radius * f.scale, PHYS.height * f.scale, { color: '#ffffff', width: 2 });
     }
     if (this.driving) {
       const b = this.driving.body;

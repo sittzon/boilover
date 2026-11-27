@@ -1,5 +1,6 @@
 // An orbit camera worked by the mouse: drag turns, right-drag or shift-drag pans, the wheel zooms, WASD / QE moves
-// the point it turns round. A click (a press that hardly moved) is passed on for picking.
+// the point it turns round. A click (a press that hardly moved) is passed on for picking. focus() follows something
+// that moves: turning and zooming keep following it, panning or flying lets it go.
 import { clamp, lerp } from '../../engine/core/math.js';
 
 const CLICK_PX = 4;
@@ -18,6 +19,7 @@ export class Orbit {
     this.keysMove = true;  // off while WASD steers a kettle
     this.onClick = null;
     this.onDoubleClick = null;
+    this.follow = null;   // { at() -> [x, y, z] or null once it is gone, label }
     this.camera = { eye: [0, 0, 0], at: [0, 0, 0], fov: this.fov };
     this.bind();
   }
@@ -46,7 +48,7 @@ export class Orbit {
       if (drag && Math.hypot(e.clientX - drag.sx, e.clientY - drag.sy) < CLICK_PX) this.onClick?.(this.toView(e));
       drag = null;
     });
-    canvas.addEventListener('dblclick', (e) => this.onDoubleClick?.(this.toView(e)));
+    canvas.addEventListener('dblclick', (e) => { this.release(); this.onDoubleClick?.(this.toView(e)); });
     canvas.addEventListener('wheel', (e) => {
       e.preventDefault();
       this.goal = null;
@@ -65,6 +67,7 @@ export class Orbit {
 
   // across the screen, in metres that keep up with the pointer
   pan(dx, dy) {
+    this.release();
     const k = (this.dist * 2 * Math.tan(this.fov / 2)) / Math.max(1, this.canvas.clientHeight);
     const [rx, rz] = [Math.cos(this.yaw), -Math.sin(this.yaw)];
     const sp = Math.sin(this.pitch), cp = Math.cos(this.pitch);
@@ -80,6 +83,16 @@ export class Orbit {
   get forward() { return [-Math.sin(this.yaw), -Math.cos(this.yaw)]; }
   get right() { return [Math.cos(this.yaw), -Math.sin(this.yaw)]; }
 
+  // keep `at()` in the middle of the view, from `dist` away
+  focus(follow, dist) {
+    const p = follow.at();
+    if (!p) return;
+    this.follow = follow;
+    this.frame(p, dist ?? this.dist);
+  }
+
+  release() { this.follow = null; }
+
   // ease to a view of `target` from `dist` (yaw / pitch kept unless given)
   frame(target, dist, { yaw = this.yaw, pitch = this.pitch, now = false } = {}) {
     this.goal = { target: [...target], dist, yaw, pitch };
@@ -87,7 +100,15 @@ export class Orbit {
   }
 
   update(dt) {
-    const g = this.goal;
+    const g = this.goal, p = this.follow?.at();
+    if (this.follow && !p) this.follow = null;
+    if (p) {
+      if (g) g.target = p;
+      else {
+        const k = 1 - Math.exp(-dt * 14);
+        for (let i = 0; i < 3; i++) this.target[i] = lerp(this.target[i], p[i], k);
+      }
+    }
     if (g) {
       const k = 1 - Math.exp(-dt * 9);
       for (let i = 0; i < 3; i++) this.target[i] = lerp(this.target[i], g.target[i], k);
@@ -104,7 +125,7 @@ export class Orbit {
       const [fx, fz] = this.forward, [rx, rz] = this.right, k = this.keys, t = this.target;
       const f = (k.has('KeyW') ? 1 : 0) - (k.has('KeyS') ? 1 : 0), r = (k.has('KeyD') ? 1 : 0) - (k.has('KeyA') ? 1 : 0);
       const u = (k.has('KeyE') ? 1 : 0) - (k.has('KeyQ') ? 1 : 0);
-      if (f || r || u) this.goal = null;
+      if (f || r || u) { this.goal = null; this.release(); }
       t[0] += (fx * f + rx * r) * speed;
       t[1] += u * speed;
       t[2] += (fz * f + rz * r) * speed;
