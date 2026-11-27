@@ -126,9 +126,9 @@ The URL tree mirrors the file tree, so the client's modules also load in Node.
 
 ## Engine
 
-`engine/` is a git subtree of fieldkit, with its full history. A clone of this repository has all it needs to run.
-To exchange engine changes you also need the fieldkit repository, here expected next to this one. Run these from the
-root of this repository, with everything committed. Once in each clone, first make pulls merge:
+`engine/` is a git subtree of [fieldkit](https://github.com/sittzon/fieldkit), with its full history. A clone of this
+repository has all it needs to run. To exchange engine changes, run these from the root of this repository, with
+everything committed. Once in each clone, first make pulls merge:
 
 ```sh
 git config pull.rebase false
@@ -137,8 +137,8 @@ git config pull.rebase false
 Then:
 
 ```sh
-git subtree pull --prefix=engine ../fieldkit main    # bring engine changes into the game
-git subtree push --prefix=engine ../fieldkit main    # send changes made in engine/ back
+git subtree pull --prefix=engine https://github.com/sittzon/fieldkit.git main    # bring engine changes into the game
+git subtree push --prefix=engine https://github.com/sittzon/fieldkit.git main    # send changes made in engine/ back
 ```
 
 - Never rebase over an engine update (`git pull --rebase`, `--rebase=merges`, `git rebase`): it replays engine files
@@ -147,9 +147,10 @@ git subtree push --prefix=engine ../fieldkit main    # send changes made in engi
 - Never squash an engine update, neither with `--squash` nor when merging its branch or pull request (on GitHub:
   "Create a merge commit"). It loses the link to fieldkit, so pushes back are rejected and later pulls can conflict.
 - Pull before you push: a push is rejected while fieldkit is ahead.
-- A push to a checked-out `main` needs `receive.denyCurrentBranch=updateInstead` in the fieldkit checkout and no
-  uncommitted changes there. It updates that checkout's files at once. Without that setting, push to another branch
-  name and merge it there.
+- If fieldkit's history is ever rewritten again, a plain pull finds no common base. Re-link instead, as the commit
+  "Re-link the engine subtree to fieldkit on GitHub" did: merge the rewritten twin of the last commit pulled with
+  `-s ours --allow-unrelated-histories`, set `engine/` to its files, and end the message with `git-subtree-dir`,
+  `git-subtree-mainline` and `git-subtree-split` lines so that pushes continue the new history.
 
 ## How the netcode works
 
