@@ -214,6 +214,21 @@ node tools/playtest/full-show.js shots solo      # title to podium
 node tools/playtest/perf.js                      # frame rates on throttled profiles
 ```
 
+## Inspector
+
+`/inspector.html` (`npm run dev` and open http://localhost:8080/inspector.html) puts the game's own renderer,
+animation and levels on a bench. Drag turns the view, right-drag pans, the wheel zooms, WASD / QE moves; P pauses,
+`.` steps one frame, and the speed goes down to 0.1x. The address keeps the view and its settings, so a reload or a
+pasted link comes back to the same place.
+
+| View | |
+| --- | --- |
+| Kettle | Enamels, trims and hats; one kettle, every hat, every enamel or a crowd of 64; detail level forced near, mid or far. Every move (idle, walk, run, jumps, long fall, landing, blast and recharge, stunned, launched, sliding, cheering, the four emotes) is fed through `animate()` as a round would, with the shader's inputs live beside it. Manual hands those inputs to sliders. The collision capsule, a metre grid, the round's light. |
+| Levels | Any round at any seed, difficulty and falling off, at any moment of its clock. Overlays: collision shapes coloured by what they do, the bots' route, checkpoints, spawns, perches, the kill plane, solid numbers. Click a solid for its shape, size, flags and motion; double-click to aim the camera there. Drive drops a kettle on the real physics (WASD, Space, F to blast, R to the checkpoint). |
+| Models | Every prop in the pack, near and far detail, tints, bounds, vertex and triangle counts. |
+
+It is a page of its own: the service worker neither downloads it for offline play nor answers for it.
+
 ## Deploying
 
 ```sh

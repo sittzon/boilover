@@ -18,6 +18,17 @@
         "server/main.js"
       ],
       "port": 8083
+    },
+    {
+      "name": "boilover-dev",
+      "runtimeExecutable": "env",
+      "runtimeArgs": [
+        "DEV=1",
+        "PORT=8084",
+        "node",
+        "server/main.js"
+      ],
+      "port": 8084
     }
   ]
 }

@@ -1,0 +1,41 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>Boilover inspector</title>
+  <link rel="icon" href="/icons/icon-192.png" type="image/png">
+  <link rel="stylesheet" href="/css/inspector.css">
+  <script type="module" src="/client/inspector/main.js"></script>
+</head>
+<body>
+  <header id="bar">
+    <strong class="brand">Inspector</strong>
+    <nav id="tabs">
+      <button data-view="kettle">Kettle</button>
+      <button data-view="levels">Levels</button>
+      <button data-view="models">Models</button>
+    </nav>
+    <span class="spacer"></span>
+    <button id="pause" title="Pause / play (P)">Pause</button>
+    <button id="step" title="One frame on (.)">Step</button>
+    <label>Speed <select id="speed">
+      <option value="0.1">0.1x</option><option value="0.25">0.25x</option><option value="0.5">0.5x</option>
+      <option value="1" selected>1x</option><option value="2">2x</option><option value="4">4x</option>
+    </select></label>
+    <label>Graphics <select id="preset">
+      <option value="low">Low</option><option value="medium">Medium</option><option value="high" selected>High</option><option value="ultra">Ultra</option>
+    </select></label>
+    <label><input type="checkbox" id="sound"> Sound</label>
+    <button id="shot" title="Save a PNG of the view">Screenshot</button>
+    <span id="fps"></span>
+  </header>
+  <aside id="panel"></aside>
+  <main id="stage">
+    <canvas id="view" tabindex="0" aria-label="Inspector view"></canvas>
+    <canvas id="overlay" aria-hidden="true"></canvas>
+    <div id="hint"></div>
+    <div id="loading">Loading models…</div>
+  </main>
+</body>
+</html>

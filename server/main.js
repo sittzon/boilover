@@ -18,6 +18,9 @@ const ROOT = join(dirname(fileURLToPath(import.meta.url)), '..');
 const ENGINE_PARTS = ['core', 'wire', 'client', 'input', 'audio', 'gfx', 'quality', 'assets'];
 const STATS_HEADER = 'X-Boilover-Stats';
 const TYPES = { events: S.EVENTS, snapshot: S.SNAPSHOT, delta: S.DELTA };
+// the developers' inspector (/inspector.html): never downloaded for offline play, and never answered by the worker,
+// which would otherwise give every navigation the game's own page
+const INSPECTOR = ['/inspector.html', '/client/inspector/', '/css/inspector.css'];
 
 const HEADERS = {
   'Content-Security-Policy': [
@@ -45,7 +48,7 @@ export function createGameServer({
       ['/', join(ROOT, 'public')],
     ],
     dev, log, headers: HEADERS,
-    sw: { name: 'boilover' },
+    sw: { name: 'boilover', lazy: INSPECTOR, bypass: ['/ws', '/api', '/healthz', ...INSPECTOR] },
   });
 
   const server = http.createServer((req, res) => {
