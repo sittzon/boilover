@@ -18,7 +18,7 @@ Node 22 or newer. Nothing to install.
 | Play | Online show. Starts when everyone in the lobby has pressed OK. |
 | Solo show | The whole show on your device, also offline. Pick the bots, press OK. Retry a round when you go out. |
 | Private party | A room with a five-character code and an invite link. Starts when everyone has pressed OK. |
-| Practice a round | Any of the twelve, with the field it has in a show. |
+| Practice a round | Any of the fifteen, with the field it has in a show. |
 
 | | Keyboard and mouse | Gamepad | Touch |
 | --- | --- | --- | --- |
@@ -55,7 +55,7 @@ default.
 | Bots | 72% pace, half the care, rarely shove | 86% pace | as tuned |
 | Gentle courses | wide jelly strips, tall kerbs, fewer obstacles | narrower, more | narrowest, most |
 
-The six gentle courses lay out more (or narrower) when it is harder; every other round is the same layout, slowed.
+The nine gentle courses lay out more (or narrower) when it is harder; every other round is the same layout, slowed.
 Falls in survival rounds keep their timing at every level: that is the round's clock.
 
 **Nobody falls off** (off by default): drop three metres below your last firm footing and you are put straight back
@@ -98,6 +98,9 @@ The obstacle courses:
 | Waffle Tower | ramps up a stack of waffles, a walled syrup slide down | yes |
 | Toaster Hop | toast lifts with slopes beside them, crumb belts | yes |
 | Bubble Wash | a plate-rack slalom, bouncing soap bubbles, the draining board | yes |
+| Picnic Parade | sprinkle bumpers, a hamper lid with a spoon, jelly, wobbly jellies, bubbles, belts to the line | yes |
+| Sunday Brunch | the plate rack, a turning saucer, toast lifts, the ladle bridge, sugar cubes | yes |
+| Cocoa Creek | two cocoa slides, marshmallow lifts, jelly up to the high bank, bubbles, twin saucers | yes |
 
 ![The six gentle courses: Jelly Jump, Biscuit Bridges, Teacup Twirl, Waffle Tower, Toaster Hop, Bubble Wash](docs/courses.jpg)
 
@@ -109,7 +112,7 @@ the show, never fewer than two, so with a handful of kettles some rounds send ev
 ```
 engine/    fieldkit, as a git subtree (see Engine)
 shared/    runs identically on the server, in the page and in the solo worker
-  levels/    the twelve rounds, as code, and the difficulty tuning
+  levels/    the fifteen rounds, as code, the gentle courses' shared pieces, and the difficulty tuning
   game/      rooms, rounds, rules, matchmaking
   bots/      house kettles: they only press buttons, and dry-run jumps on the real physics
 server/    HTTP, WebSocket, hardening

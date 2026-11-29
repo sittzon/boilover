@@ -1,5 +1,6 @@
 // Island to island on strips of jelly: step on and it throws you across. Wobbly jelly blocks and a slow spoon between.
-import { LevelBuilder, STYLE, COL, KIND } from './builder.js';
+import { LevelBuilder, COL, KIND } from './builder.js';
+import { jelly as jellyStrip, wobbler, THROW } from './pieces.js';
 
 export const info = {
   id: 'jelly-jump', kind: KIND.RACE, limit: 80, slot: 0, gentle: true,
@@ -11,12 +12,8 @@ export function build(seed, rules) {
   const rail = { h: L.pick(1.3, 0.9, 0.7) }, strip = L.pick(24, 14, 8);
 
   // jelly the width of the deck when easy; narrower, with nothing either side, when not
-  const jelly = (z0, z1, top, launch) => {
-    L.deck(z0, z1, strip, { top, h: 0.9, launch, style: STYLE.RUBBER, col: COL.coral, col2: COL.straw });
-    for (const s of [-1, 1]) L.prop('pennant', s * (strip / 2 + 0.6), top, (z0 + z1) / 2, { scale: 0.9, tint: COL.coral });
-  };
-  // thrown far enough to land even pushing only half forward, which is how a thumb on a phone often pushes
-  const over = [0, 12.5, -12], up = [0, 15.5, -11];
+  const jelly = (z0, z1, top, launch) => jellyStrip(L, z0, z1, top, strip, launch);
+  const { OVER: over, UP: up } = THROW;
 
   L.deck(15, -12, 30, { col: COL.porcelain, col2: COL.mint });
   L.rails(15, -12, 30, rail);
@@ -40,10 +37,7 @@ export function build(seed, rules) {
   const blocks = L.pick(2, 3, 4);
   for (let i = 0; i < blocks; i++) {
     const z = -51 - (i * 10) / Math.max(1, blocks - 1), side = (i % 2 ? 1 : -1) * dir;
-    L.box(side * 6, 1.7, z, 3, 2, {
-      h: 1.7, hit: 6, up: 3, noStand: true, style: STYLE.RUBBER, col: i % 2 ? COL.mint : COL.coral,
-      move: { slide: { by: [-side * 12, 0, 0], period: L.vary(4.4, 0.1), phase: L.rng(), dwell: 0.22 } },
-    });
+    wobbler(L, side, 0, z, i % 2 ? COL.mint : COL.coral);
   }
   L.node(-47, 0, 0, 8); L.node(-57, 0, 0, 8); L.node(-63, 0, 0, strip / 2 - 1.2);
 

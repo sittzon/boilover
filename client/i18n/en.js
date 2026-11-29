@@ -283,4 +283,13 @@ export const en = {
   'round.bubble-wash.name': 'Bubble Wash',
   'round.bubble-wash.goal': 'Through the washing-up to the gauge arch',
   'round.bubble-wash.tip': 'Soap bubbles bounce you about but never knock you down.',
+  'round.picnic-parade.name': 'Picnic Parade',
+  'round.picnic-parade.goal': 'Across the picnic to the gauge arch',
+  'round.picnic-parade.tip': 'Run onto the jelly and keep pushing forward. The belts at the end carry you.',
+  'round.sunday-brunch.name': 'Sunday Brunch',
+  'round.sunday-brunch.goal': 'Through the brunch to the gauge arch',
+  'round.sunday-brunch.tip': 'Ride the saucer round the cups. Let a ladle swing past, then go.',
+  'round.cocoa-creek.name': 'Cocoa Creek',
+  'round.cocoa-creek.goal': 'Down the cocoa to the gauge arch',
+  'round.cocoa-creek.tip': 'On the cocoa, steer early. The jelly throws you up to the high bank.',
 };

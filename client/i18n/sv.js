@@ -284,6 +284,15 @@ export const sv = {
   'round.bubble-wash.name': 'Bubbeldisken',
   'round.bubble-wash.goal': 'Genom disken till mätarbågen',
   'round.bubble-wash.tip': 'Såpbubblorna studsar bort dig men slår aldrig omkull dig.',
+  'round.picnic-parade.name': 'Picknickparaden',
+  'round.picnic-parade.goal': 'Över picknicken till mätarbågen',
+  'round.picnic-parade.tip': 'Spring upp på gelén och fortsätt framåt. Banden på slutet bär dig.',
+  'round.sunday-brunch.name': 'Söndagsbrunchen',
+  'round.sunday-brunch.goal': 'Genom brunchen till mätarbågen',
+  'round.sunday-brunch.tip': 'Åk med fatet runt kopparna. Låt sleven svänga förbi, gå sedan.',
+  'round.cocoa-creek.name': 'Kakaoforsen',
+  'round.cocoa-creek.goal': 'Nerför kakaon till mätarbågen',
+  'round.cocoa-creek.tip': 'Styr i god tid på kakaon. Gelén kastar upp dig på höga kanten.',
 };
 
 // Husets kittlar: lika långa listor som de engelska i shared/looks.js, och som mest 18 tecken ihop.

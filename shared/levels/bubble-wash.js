@@ -1,5 +1,6 @@
 // Washing-up day: round the plates in the rack, through soap bubbles that bounce you about, up the draining board.
 import { LevelBuilder, STYLE, COL, KIND } from './builder.js';
+import { bubble as placeBubble } from './pieces.js';
 
 export const info = {
   id: 'bubble-wash', kind: KIND.RACE, limit: 90, slot: 2, gentle: true,
@@ -11,13 +12,7 @@ export function build(seed, rules) {
   const rail = L.pick(1.3, 0.9, 0.7);
 
   // a soap bubble drifting across: it bounces you, never knocks you down
-  const bubble = (top, z, span) => {
-    const side = L.sign();
-    L.ball(side * span / 2, top + 1.5, z, 1.5, {
-      bumper: true, hit: 7, up: 3.5, style: STYLE.GLAZE, col: COL.sky, col2: COL.porcelain,
-      move: { slide: { by: [-side * span, 0, 0], period: L.vary(6, 0.15), phase: L.rng(), dwell: 0.1 } },
-    });
-  };
+  const bubble = (top, z, span) => placeBubble(L, top, z, span);
 
   L.deck(15, -12, 30, { col: COL.porcelain, col2: COL.mint });
   L.rails(15, -12, 30, { h: rail });

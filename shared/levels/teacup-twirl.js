@@ -1,33 +1,16 @@
 // Across slowly turning saucers, round the cups riding on them, to the line.
-import { LevelBuilder, STYLE, COL, KIND } from './builder.js';
-import { SHAPE } from '../shapes.js';
-import { TAU } from '../../engine/core/math.js';
+import { LevelBuilder, COL, KIND } from './builder.js';
+import { saucer as placeSaucer } from './pieces.js';
 
 export const info = {
   id: 'teacup-twirl', kind: KIND.RACE, limit: 90, slot: 1, gentle: true,
   mood: 'amber',
 };
 
-const RISE = 0.04;   // a saucer sits a little proud of the bridges that reach over its rim
-
 export function build(seed, rules) {
   const L = new LevelBuilder(info, seed, rules), dir = L.sign();
   const rail = { h: L.pick(1.3, 0.9, 0.7) };
-
-  // cups ride the saucer round; none in the middle, where the sugar bowl stands still
-  const saucer = (x, z, r, speed, cups, col) => {
-    const spin = { speed: L.vary(speed), phase: L.rng() * 6 };
-    L.disc(x, RISE, z, r, { h: 0.9, col: COL.porcelain, col2: col, move: { spin } });
-    for (let i = 0; i < cups; i++) {
-      const cup = L.solid(SHAPE.CYL, {
-        x, y: RISE + 1.1, z, sx: 1.3, sy: 1.1, yaw: (i / cups) * TAU, off: [r * 0.58, 0, 0],
-        noStand: true, hidden: true, move: { spin },
-      });
-      L.prop('mug', 0, -1.1, 0, { follow: cup.i, scale: 0.42, tint: i % 2 ? COL.coral : COL.teal, tint2: COL.porcelain });
-    }
-    const bowl = L.solid(SHAPE.CYL, { x, y: RISE + 0.9, z, sx: 1.5, sy: 0.9, noStand: true, style: STYLE.STRIPE, col: COL.porcelain, col2: col });
-    L.prop('sugar', 0, 0.9, 0, { follow: bowl.i, scale: 0.6 });
-  };
+  const saucer = (x, z, r, speed, cups, col) => placeSaucer(L, x, z, r, speed, cups, col);
   const cups = L.pick(2, 3, 4);
 
   L.deck(15, -12, 30, { col: COL.porcelain, col2: COL.mint });

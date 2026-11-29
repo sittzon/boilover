@@ -15,10 +15,13 @@ import * as bubbleWash from './bubble-wash.js';
 import * as lazySusan from './lazy-susan.js';
 import * as tempest from './tempest.js';
 import * as hotPlates from './hot-plates.js';
+import * as picnicParade from './picnic-parade.js';
+import * as sundayBrunch from './sunday-brunch.js';
+import * as cocoaCreek from './cocoa-creek.js';
 
 export const ROUNDS = [
   morningRush, clockworkCrossing, spillway, jellyJump, biscuitBridges, teacupTwirl, waffleTower, toasterHop, bubbleWash,
-  lazySusan, tempest, hotPlates,
+  lazySusan, tempest, hotPlates, picnicParade, sundayBrunch, cocoaCreek,
 ];
 export const ROUND_INFO = ROUNDS.map((r) => r.info);
 // how many of a full house of 64 are through after each round of a show
