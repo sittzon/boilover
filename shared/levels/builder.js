@@ -193,7 +193,10 @@ export class LevelBuilder {
       if (s.hit) s.hit *= s.bumper ? Math.sqrt(tune.hit) : tune.hit;
       if (s.move && !seen.has(s.move)) { seen.add(s.move); slowDown(s.move, tune); }
     }
-    for (const p of props) if (p.spin) p.spin *= tune.pace;
+    for (const p of props) {
+      if (p.spin) p.spin *= tune.pace;
+      if (p.roll) p.roll *= tune.pace;
+    }
     return {
       ...info, limit: info.limit && Math.round(info.limit * tune.time), seed, solids, props, checkpoints, route, spawns, burners, finishZ,
       respawns, killY, difficulty, noFall: rules.noFall && respawns,

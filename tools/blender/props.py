@@ -282,5 +282,95 @@ def pennant(name, lod):
     return m
 
 
+def rolling_pin(name, lod):
+    """Rolls along x: barrel radius .9 from z -3 to 3, the handles beyond (the course turns it to lie across)."""
+    m = Model(name, lod)
+    m.cyl((0, 0, -3), (0, 0, 3), .9, 'wood', seg=24, bevel=.12)
+    for s in (-1, 1):
+        m.cyl((0, 0, s * 2.9), (0, 0, s * 3.5), .22, 'wood2', seg=12)
+        m.cyl((0, 0, s * 3.45), (0, 0, s * 4.5), .34, 'wood2', r2=.3, seg=14, bevel=.1)
+        m.ring((0, 0, s * 3.0), .3, .07, 'brass', (0, 0, 1), seg=14, side=5)
+    for z in (-1.6, 0, 1.6):
+        m.ring((0, 0, z), .9, .04, 'wood2', (0, 0, 1), seg=24, side=4)
+    return m
+
+
+def cookie(name, lod):
+    """A turning deck's biscuit: radius 1, top at 0, 1 deep (the course stretches it to the deck)."""
+    m = Model(name, lod)
+    m.lathe([(0, -1), (.94, -1), (1.0, -.9), (1.0, -.12), (.95, -.02), (.88, 0), (0, 0)], 'straw', seg=36)
+    rng = random.Random(4)
+    for i in range(14):
+        a, r = rng.random() * TAU, math.sqrt(rng.uniform(.04, .72))
+        m.ball((math.cos(a) * r, -.015, math.sin(a) * r), (.08, .03, .08), 'wood2', seg=7, rings=3)
+    return m
+
+
+def citrus(name, lod):
+    """A slice of lemon or orange in its tint: radius 1, top at 0, 1 deep."""
+    m = Model(name, lod)
+    m.lathe([(0, -1), (.96, -1), (1.0, -.9), (1.0, -.1), (.97, -.01), (.9, 0), (0, 0)], 'tint', seg=36)
+    m.lathe([(.86, .004), (.84, .012), (0, .012)], 'cream', seg=36)
+    for i in range(9):
+        a, b = i / 9 * TAU + .07, (i + 1) / 9 * TAU - .07
+        pts = [(math.cos(a + (b - a) * k / 6) * .76, math.sin(a + (b - a) * k / 6) * .76) for k in range(7)]
+        outline = [(math.cos(a) * .1, math.sin(a) * .1)] + pts + [(math.cos(b) * .1, math.sin(b) * .1)]
+        m.plate(outline, .03, 'tint2', (0, 0, 0))
+        verts, faces, mat, bone, angle, wound = m.parts.pop()   # lay it flat on the slice
+        m.parts.append(([(x, .027 + z, y) for x, y, z in verts], faces, mat, bone, angle, wound))
+    return m
+
+
+def gumdrop(name, lod):
+    """A bumper's sweet: radius 1 at the foot, 1.3 tall."""
+    m = Model(name, lod)
+    m.lathe([(0, 0), (1.0, 0), (1.02, .25), (.95, .7), (.75, 1.05), (.42, 1.26), (0, 1.3)], 'tint', seg=24, smooth=2)
+    rng = random.Random(9)
+    for i in range(28 if lod == 0 else 10):
+        a, h = rng.random() * TAU, rng.uniform(.15, 1.1)
+        r = 1.0 - (h / 1.3) ** 2 * .66
+        m.ball((math.cos(a) * r, h, math.sin(a) * r), .085, 'porcelain', seg=6, rings=3)
+    return m
+
+
+def lollipop(name, lod):
+    """A swirl on a stick, 5.5 tall."""
+    m = Model(name, lod)
+    m.cyl((0, 0, 0), (0, 4, 0), .12, 'porcelain', seg=10)
+    m.lathe([(0, -.22), (1.3, -.22), (1.4, 0), (1.3, .22), (0, .22)], 'tint', (0, 4.4, 0), 28, (0, 0, 1))
+    steps = 30 if lod == 0 else 14
+    swirl = [(math.cos(k / steps * TAU * 2.2) * 1.25 * k / steps, 4.4 + math.sin(k / steps * TAU * 2.2) * 1.25 * k / steps,
+              -.2) for k in range(1, steps + 1)]
+    m.tube(swirl, .11, 'tint2', seg=6, steps=1)
+    return m
+
+
+def candy_cane(name, lod):
+    """Striped hook, 4.6 tall."""
+    m = Model(name, lod)
+    path = [(0, 0, 0), (0, 3.4, 0), (.15, 4.15, 0), (.7, 4.55, 0), (1.25, 4.2, 0), (1.35, 3.6, 0)]
+    pts = catmull_pts(path, 6)
+    for i in range(len(pts) - 1):
+        m.tube([pts[i], pts[i + 1]], .2, 'red' if i % 2 else 'porcelain', seg=10, steps=1)
+    return m
+
+
+def gumball(name, lod):
+    """Pendulum like the ladle: pivot at the origin, a gumball of radius 1.36 in its tint 7 m below."""
+    m = Model(name, lod)
+    m.cyl((-.8, 0, 0), (.8, 0, 0), .25, 'iron', seg=12)
+    for i in range(6):
+        m.cyl((0, -i * .95, 0), (0, -(i + 1) * .95, 0), .14, 'red' if i % 2 else 'porcelain', seg=10)
+    m.ball((0, -7, 0), 1.36, 'tint', seg=24, rings=14)
+    m.ball((-.45, -6.45, -.95), (.32, .22, .12), 'shine', seg=10, rings=5)
+    return m
+
+
+def catmull_pts(points, steps):
+    from kit import catmull
+    return [tuple(p) for p in catmull(points, steps)]
+
+
 PROPS = [island, island_b, cup_tower, mug, kettle_house, windmill, windmill_blades, balloon, topiary, lamp, arch,
-         whistle, gear, whisk, ladle, vent, burner, crate, sugar, dumpling, cannon, pipes, cloud, pennant]
+         whistle, gear, whisk, ladle, vent, burner, crate, sugar, dumpling, cannon, pipes, cloud, pennant,
+         rolling_pin, cookie, citrus, gumdrop, lollipop, candy_cane, gumball]

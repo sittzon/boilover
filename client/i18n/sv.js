@@ -293,6 +293,15 @@ export const sv = {
   'round.cocoa-creek.name': 'Kakaoforsen',
   'round.cocoa-creek.goal': 'Nerför kakaon till mätarbågen',
   'round.cocoa-creek.tip': 'Styr i god tid på kakaon. Gelén kastar upp dig på höga kanten.',
+  'round.rolling-pin-hill.name': 'Kavelbacken',
+  'round.rolling-pin-hill.goal': 'Uppför backen och vidare till mätarbågen',
+  'round.rolling-pin-hill.tip': 'Kavlar rullar nerför backen: kliv till en lucka mellan dem, eller hoppa.',
+  'round.fruit-ferry.name': 'Fruktfärjan',
+  'round.fruit-ferry.goal': 'Åk flottarna och hissarna till mätarbågen',
+  'round.fruit-ferry.tip': 'Kliv på en citronflotte medan den väntar och åk över. Trapporna bredvid hissarna funkar alltid.',
+  'round.candy-cane-lane.name': 'Polkagrisgatan',
+  'round.candy-cane-lane.goal': 'Genom godisbutiken till mätarbågen',
+  'round.candy-cane-lane.tip': 'Gelégodiset studsar bort dig men slår aldrig omkull dig. Vänta tills tuggummikulan svängt förbi.',
 };
 
 // Husets kittlar: lika långa listor som de engelska i shared/looks.js, och som mest 18 tecken ihop.

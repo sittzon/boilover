@@ -18,7 +18,7 @@ Node 22 or newer. Nothing to install.
 | Play | Online show. Starts when everyone in the lobby has pressed OK. |
 | Solo show | The whole show on your device, also offline. Pick the bots, press OK. Retry a round when you go out. |
 | Private party | A room with a five-character code and an invite link. Starts when everyone has pressed OK. |
-| Practice a round | Any of the fifteen, with the field it has in a show. |
+| Practice a round | Any of the eighteen, with the field it has in a show. |
 
 | | Keyboard and mouse | Gamepad | Touch |
 | --- | --- | --- | --- |
@@ -55,7 +55,7 @@ default.
 | Bots | 72% pace, half the care, rarely shove | 86% pace | as tuned |
 | Gentle courses | wide jelly strips, tall kerbs, fewer obstacles | narrower, more | narrowest, most |
 
-The nine gentle courses lay out more (or narrower) when it is harder; every other round is the same layout, slowed.
+The twelve gentle courses lay out more (or narrower) when it is harder; every other round is the same layout, slowed.
 Falls in survival rounds keep their timing at every level: that is the round's clock.
 
 **Nobody falls off** (off by default): drop three metres below your last firm footing and you are put straight back
@@ -101,6 +101,13 @@ The obstacle courses:
 | Picnic Parade | sprinkle bumpers, a hamper lid with a spoon, jelly, wobbly jellies, bubbles, belts to the line | yes |
 | Sunday Brunch | the plate rack, a turning saucer, toast lifts, the ladle bridge, sugar cubes | yes |
 | Cocoa Creek | two cocoa slides, marshmallow lifts, jelly up to the high bank, bubbles, twin saucers | yes |
+| Rolling Pin Hill | rolling pins down the flour hill, turning cookies, butter pats, gumdrops on the dough slide | yes |
+| Fruit Ferry | turning citrus slices, lemon rafts over the juice, strawberry lifts, the great orange, the fountain | yes |
+| Candy Cane Lane | drifting gumdrops, lollipop spinners, swinging gumballs, candy belts | yes |
+
+The last three are laid out differently for each difficulty, not only slowed: easy keeps a safe way through every
+section (a clear lane between the rolling pins, cookies set into a tray, a plank with kerbs beside the rafts, one
+lollipop), and harder adds lanes, gaps, stirrers and swings.
 
 ![The six gentle courses: Jelly Jump, Biscuit Bridges, Teacup Twirl, Waffle Tower, Toaster Hop, Bubble Wash](docs/courses.jpg)
 
@@ -112,7 +119,7 @@ the show, never fewer than two, so with a handful of kettles some rounds send ev
 ```
 engine/    fieldkit, as a git subtree (see Engine)
 shared/    runs identically on the server, in the page and in the solo worker
-  levels/    the fifteen rounds, as code, the gentle courses' shared pieces, and the difficulty tuning
+  levels/    the eighteen rounds, as code, the gentle courses' shared pieces, and the difficulty tuning
   game/      rooms, rounds, rules, matchmaking
   bots/      house kettles: they only press buttons, and dry-run jumps on the real physics
 server/    HTTP, WebSocket, hardening

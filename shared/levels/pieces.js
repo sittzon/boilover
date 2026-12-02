@@ -74,3 +74,43 @@ export function wobbler(L, side, top, z, col) {
     move: { slide: { by: [-side * 12, 0, 0], period: L.vary(4.4, 0.1), phase: L.rng(), dwell: 0.22 } },
   });
 }
+
+// Fruit for the citrus slices: [rind and flesh, segments]
+export const FRUIT = { LEMON: [0xf2c94c, 0xffe58a], ORANGE: [0xf08a2c, 0xffbe66], LIME: [0x7cc04a, 0xc4e88a] };
+
+// A turning disc drawn as a biscuit or a citrus slice; move as for any solid
+export function dressedDisc(L, mesh, x, top, z, r, o = {}) {
+  const { h = 0.9, move = null, tint = COL.coral, tint2 = COL.straw } = o;
+  const disc = L.disc(x, top, z, r, { h, move, hidden: true, col: COL.straw, col2: COL.wood });
+  L.prop(mesh, 0, h / 2, 0, { follow: disc.i, scale: r, stretchY: h / r, tint, tint2 });
+  return disc;
+}
+
+// a gumdrop that bounces you, never knocks you down; slides to and fro across `span` when given one
+export function gumdrop(L, x, top, z, r, tint, span = 0) {
+  const s = L.bumper(x, top, z, r, tint);
+  s.hidden = true;
+  if (span) s.move = { slide: { by: [-Math.sign(x || 1) * span, 0, 0], period: L.vary(5, 0.15), phase: L.rng(), dwell: 0.18 } };
+  L.prop('gumdrop', 0, -0.65, 0, { follow: s.i, scale: r, tint, tint2: COL.porcelain });
+  return s;
+}
+
+// a lollipop turning on a hub, its stick the bar you jump; double: a bar both ways
+export function lollySpinner(L, x, top, z, { arm = 5, speed = 1.2, phase = 0, double = false, tint = COL.red } = {}) {
+  const half = double ? arm : arm / 2, spin = { speed, phase };
+  L.solid(SHAPE.BOX, {
+    x, y: top + 0.48, z, sx: half, sy: 0.24, sz: 0.3, off: [double ? 0 : half + 0.5, 0, 0],
+    move: { spin }, style: STYLE.STRIPE, col: tint, col2: COL.porcelain, hit: 9, noStand: true,
+  });
+  L.solid(SHAPE.CYL, { x, y: top + 0.8, z, sx: 0.8, sy: 0.8, style: STYLE.STRIPE, col: COL.porcelain, col2: tint, noStand: true });
+  L.prop('lollipop', x, top + 1.6, z, { scale: 0.55, spin: speed / 2, tint, tint2: COL.porcelain });
+}
+
+// a gumball on a striped rod swinging across the path, like the ladles
+export function gumballSwing(L, x, top, z, { amp = 0.95, period = 3, phase = 0, tint = COL.cobalt } = {}) {
+  const ball = L.ball(x, top + 8.5, z, 1.36, {
+    off: [0, -7, 0], move: { swing: { amp, period, phase } }, hit: 10, style: STYLE.GLAZE, hidden: true,
+  });
+  L.prop('gumball', 0, 7, 0, { follow: ball.i, tint });
+  return ball;
+}

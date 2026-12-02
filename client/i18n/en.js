@@ -292,4 +292,13 @@ export const en = {
   'round.cocoa-creek.name': 'Cocoa Creek',
   'round.cocoa-creek.goal': 'Down the cocoa to the gauge arch',
   'round.cocoa-creek.tip': 'On the cocoa, steer early. The jelly throws you up to the high bank.',
+  'round.rolling-pin-hill.name': 'Rolling Pin Hill',
+  'round.rolling-pin-hill.goal': 'Up the hill and on to the gauge arch',
+  'round.rolling-pin-hill.tip': 'Rolling pins come down the hill: step to a gap between them, or jump.',
+  'round.fruit-ferry.name': 'Fruit Ferry',
+  'round.fruit-ferry.goal': 'Ride the rafts and lifts to the gauge arch',
+  'round.fruit-ferry.tip': 'Step onto a lemon raft while it waits and ride it over. The stairs beside the lifts always work.',
+  'round.candy-cane-lane.name': 'Candy Cane Lane',
+  'round.candy-cane-lane.goal': 'Through the sweet shop to the gauge arch',
+  'round.candy-cane-lane.tip': 'Gumdrops bounce you but never knock you down. Wait for a gumball to swing past.',
 };
