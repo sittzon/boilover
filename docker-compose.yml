@@ -1,0 +1,25 @@
+# Boilover in one container: docker compose up -d --build
+#
+# OrbStack serves it at https://boilover.orb.local (the label below), and the published port lets phones on the
+# same network play at http://<this machine's address>:8090. Any variable from the README's Deploying table can be
+# set in a .env file next to this one, or in the shell, e.g. BOILOVER_PORT=9000 docker compose up -d.
+services:
+  boilover:
+    build: .
+    image: boilover:latest
+    restart: unless-stopped
+    init: true
+    ports:
+      - "${BOILOVER_PORT:-8090}:8080"
+    environment:
+      PORT: 8080
+      MAX_ROOMS: ${MAX_ROOMS:-24}
+      MAX_PER_IP: ${MAX_PER_IP:-80}
+      LOBBY_SECONDS: ${LOBBY_SECONDS:-3}
+      TRUST_PROXY: ${TRUST_PROXY:-}
+      ALLOWED_ORIGINS: ${ALLOWED_ORIGINS:-}
+      STATS_TOKEN: ${STATS_TOKEN:-}
+    labels:
+      dev.orbstack.domains: boilover.orb.local
+    security_opt:
+      - no-new-privileges:true

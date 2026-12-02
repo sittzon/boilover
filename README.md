@@ -244,6 +244,17 @@ It is a page of its own: the service worker neither downloads it for offline pla
 ## Deploying
 
 ```sh
+docker compose up -d --build
+```
+
+With [OrbStack](https://orbstack.dev) that serves it at https://boilover.orb.local, and on port 8090 for phones on the
+same network (`http://<this machine>:8090`). `BOILOVER_PORT` picks another port; the variables below can go in a
+`.env` file next to `docker-compose.yml`. It restarts with Docker unless stopped (`docker compose down`). The server
+compresses its files before it listens, so it takes about 15 seconds to come up.
+
+Without compose:
+
+```sh
 docker build -t boilover . && docker run -p 8080:8080 boilover
 ```
 
