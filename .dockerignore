@@ -4,3 +4,5 @@ docs
 test
 tools
 **/.DS_Store
+.env
+docker-compose.override.yml

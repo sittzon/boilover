@@ -3,3 +3,6 @@ node_modules/
 __pycache__/
 *.log
 .env
+
+# this server's docker compose settings and secrets
+docker-compose.override.yml
