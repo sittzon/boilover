@@ -2,6 +2,9 @@
 .claude
 docs
 test
+**/test
+**/*.md
+.env.*
 tools
 **/.DS_Store
 .env
